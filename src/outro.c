@@ -359,7 +359,6 @@ static void outro_zeichnen(void)
     case T_RAMPE:
         berg_hg(266);
         rakete_zeichnen(272, 92, 0, t > 8.0f ? 2 : 0, 1);
-        kosmo_zeichnen(60, 176 - (t > 8.5f ? o_hopp(4) : 0), 1, (tick_nr / 12) & 1 ? 2 : 0, 0, 1);
         if ((tick_nr / 20) & 1) leuchten(246, 40, 10, L_WARM, 2);
         if (t > 4.0f && (ztimer & 1)) { float w = zuff() * 3.1416f; teilchen(272 + cosf(w) * 20, 118, cosf(w) * (1.2f + zuff()), -0.3f - zuff() * 0.6f, P_WOLKE + 12, 70 + zuf(40), 5); }
         if (t < 9.5f) { char s[12]; int n = 10 - (int)(t * 10.0f / 9.5f); sprintf(s, "%d", n < 1 ? 1 : n); text_bei(130, 70, s, F_WEISS, 4); }
@@ -395,8 +394,8 @@ static void outro_zeichnen(void)
         o_fenster(160, 94, 70);
         o_glas(160, 94, 70);
         break;
-    case T_KOSMO_FENSTER:
-        weltraum_hg(o_ms * 0.03f);
+    case T_KOSMO_FENSTER:   /* Kosmo sitzt drinnen und winkt durchs Fenster */
+        o_innen();
         kosmo_zeichnen(160, 150, 2, (tick_nr / 12) & 1 ? 2 : 0, 0, 1);
         o_fenster(160, 94, 70);
         o_glas(160, 94, 70);
@@ -476,7 +475,7 @@ static void outro_zeichnen(void)
         for (i = 0; i < 3; i++) if (t > 1.0f + i * 1.2f) text_roh(236 + i * 22, 34 + (i & 1) * 12 + (int)(sinf(t * 3 + i) * 2), "?", F_GELB, 2);
         break;
     case T_KOSMO_LACHT:
-        weltraum_hg(o_ms * 0.03f);
+        o_innen();
         kosmo_zeichnen(160, 150 - (int)(fabsf(sinf(t * 6.0f)) * 6), 2, 2 + ((tick_nr / 6) & 1), 1, 1);
         o_fenster(160, 94, 70);
         o_glas(160, 94, 70);
