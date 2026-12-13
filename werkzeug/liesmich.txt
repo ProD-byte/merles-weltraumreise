@@ -78,3 +78,5 @@ Geraeusche
 ----------
 Kenney "Sci-Fi Sounds" und weitere Kenney-Geraeusche, www.kenney.nl (CC0).
 Musik, Grafik, Geschichte und Programm: eigens fuer die Dave Box gemacht (2026).
+Lied im Abspann: "Merle fliegt zu den Sternen" von ProDMusicKI.
+Das Abspann-Video laesst sich mit Esc ueberspringen.

@@ -10,6 +10,7 @@
 
 void ton(int nr) { (void)nr; }
 void musik_lautstaerke(int p) { (void)p; }
+long musik_zeit_ms(int nr) { (void)nr; return -1; }
 static int pc_musik = -1;
 void musik_wahl(int nr) { if (nr != pc_musik) { pc_musik = nr; printf("  musik %d\n", nr); } }
 int stimme_spielen(int nr) { (void)nr; return 0; }

@@ -21,7 +21,8 @@ int _crt0_startup_flags = _CRT0_FLAG_LOCK_MEMORY | _CRT0_FLAG_NEARPTR;
 
 /* ---------- Mischer ---------- */
 static signed char *musik;
-static long musik_len, mpos;
+static long musik_len, mpos, musik_gespielt;
+static int musik_echt = -1;          /* wirklich geladenes Stueck */
 static int musik_faktor = 100;           /* 0..256, 100 = leise */
 #define SFX_FAKTOR 170
 #define KAN 4
@@ -67,6 +68,14 @@ int stimme_spielen(int nr)
     return 1;
 }
 void stimme_stop(void) { stimme_len = 0; }
+long musik_zeit_ms(int nr)
+{
+    long p;
+    if (!sb_ok || !musik || musik_echt != nr) return -1;
+    disable(); p = musik_gespielt - (filled - play_pos()); enable();
+    if (p < 0) p = 0;
+    return (long)((double)p * 1000.0 / RATE);
+}
 long stimme_pos(void)
 {
     long p;
@@ -80,7 +89,7 @@ long stimme_pos(void)
 static int mische(void)
 {
     int s = 0, i;
-    if (musik) { s = musik[mpos] * (stimme_p < stimme_len ? musik_faktor / 3 : musik_faktor); if (++mpos >= musik_len) mpos = 0; }
+    if (musik) { s = musik[mpos] * (stimme_p < stimme_len ? musik_faktor / 3 : musik_faktor); musik_gespielt++; if (++mpos >= musik_len) mpos = 0; }
     if (stimme_p < stimme_len) s += stimme[stimme_p++] * 230;
     for (i = 0; i < KAN; i++)
         if (kan[i].d) {
@@ -411,11 +420,13 @@ static int musik_laden(int nr)
     if (!f) return 0;
     fseek(f, 0, SEEK_END); len = ftell(f); fseek(f, 0, SEEK_SET);
     disable(); alt_buf = musik; musik = NULL; enable();      /* Mischer spielt so lange Stille */
+    musik_echt = -1;
     free(alt_buf);
     neu = malloc(len);
     if (!neu || fread(neu, 1, len, f) != (size_t)len) { fclose(f); free(neu); musik_nr = -1; return 0; }
     fclose(f);
-    disable(); musik_len = len; mpos = 0; musik = neu; enable();
+    disable(); musik_len = len; mpos = 0; musik_gespielt = 0; musik = neu; enable();
+    musik_echt = nr;
     musik_nr = nr;
     return 1;
 }

@@ -21,6 +21,7 @@ Astronaut und Chef der Sternwarte, bittet Merle um Hilfe, und Kosmo, der kleine 
   Schatten-Rätsel, Ausmalbild (Füllen mit der Maus, speichert `MALBILDn.BMP`)
 - Hinweise unterwegs zum Mitraten, wer der Dieb ist – mit freundlichem Ende und Weltraum-Party
 - **11 eigene Musikstücke** (Chiptune, in `werkzeug/musik.py` erzeugt)
+- **Outro wie im Kino**: Nach dem Sieg läuft das Lied „Merle fliegt zu den Sternen“ (ProDMusicKI) mit Bildern der Reise, Untertiteln und Abspann (`src/outro.c`, `werkzeug/outro_text.py`)
 - Geräusche von [Kenney](https://kenney.nl) (CC0), u. a. „Sci-Fi Sounds“ – Quellen in `daten/sfx/QUELLEN.txt`
 - Bestenliste mit 9 Plätzen, Spielstand mit „Weiter“
 

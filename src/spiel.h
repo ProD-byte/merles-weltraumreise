@@ -26,10 +26,11 @@ void spiel_zeichnen(void);
 /* vom Spiel aufgerufen, von der Plattform umgesetzt */
 void ton(int nr);
 void musik_lautstaerke(int prozent);
-void musik_wahl(int nr);                /* 0 = MUSIK.RAW, 1..10 = MUSIKn.RAW */
+void musik_wahl(int nr);                /* 0 = MUSIK.RAW, 1..11 = MUSIKn.RAW (11 = Outro-Lied) */
 int stimme_spielen(int nr);             /* spielt SPRnn.RAW; 1 = Aufnahme gefunden */
 void stimme_stop(void);
 long stimme_pos(void);                  /* gerade hoerbare Stelle in Samples, -1 = Stimme fertig/aus */
+long musik_zeit_ms(int nr);             /* gespielte Zeit des Musikstuecks nr in ms, -1 = nicht messbar */
 
 extern int spiel_auto;                  /* 1 = Autopilot (Tests, Vorschau) */
 extern int spiel_zustand_nr;            /* fuer Tests: aktueller Zustand */

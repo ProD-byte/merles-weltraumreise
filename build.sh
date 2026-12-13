@@ -7,6 +7,7 @@ PY=${PY:-python}
 $PY werkzeug/sprites.py
 $PY werkzeug/texte.py
 [ -f daten/MUSIK10.RAW ] && [ daten/MUSIK10.RAW -nt werkzeug/musik.py ] || $PY werkzeug/musik.py
+[ -f daten/MUSIK11.RAW ] && [ daten/MUSIK11.RAW -nt werkzeug/outro_text.py ] && [ -f src/gen_outro.h ] || $PY werkzeug/outro_text.py
 DJ=/d/Projekte/_werkzeuge/djgpp/djgpp
 export PATH=$DJ/bin:$DJ/i586-pc-msdosdjgpp/bin:$PATH
 mkdir -p dist

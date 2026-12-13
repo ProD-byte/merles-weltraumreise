@@ -387,7 +387,7 @@ static void himmel_band(int y0, int y1, int von, int bis)
 static void himmel_zeichnen(int bis) { himmel_band(0, H - 1, 0, bis); }
 
 /* ================= Spielzustand ================= */
-enum { Z_TITEL, Z_GESCHICHTE, Z_KARTE, Z_ETAPPE, Z_GESCHAFFT, Z_SCHADE, Z_PAUSE, Z_STATION, Z_ENDE, Z_NAME, Z_BESTE, Z_MALEN };
+enum { Z_TITEL, Z_GESCHICHTE, Z_KARTE, Z_ETAPPE, Z_GESCHAFFT, Z_SCHADE, Z_PAUSE, Z_STATION, Z_ENDE, Z_NAME, Z_BESTE, Z_MALEN, Z_OUTRO };
 enum { E_BALLON, E_WOLKEN, E_RAKETE, E_WELTALL, E_SATURN, E_LANDUNG, E_MOND, ETAPPEN };
 /* Rätselstationen */
 enum { R_RECHNEN, R_WORT, R_PUZZLE, R_STERNBILD, R_LESEN, R_SCHATTEN, R_MALEN, R_ANZAHL };
@@ -468,6 +468,7 @@ static const int SZENE_VOR[ETAPPEN] = {SZ_BALLON, SZ_WOLKEN, SZ_RAKETE, SZ_WELTA
 static const int STATION_NACH[ETAPPEN] = {R_RECHNEN, R_WORT, R_PUZZLE, R_STERNBILD, R_LESEN, R_SCHATTEN, -1};
 static const char *const ETAPPEN_NAME[ETAPPEN] = {"Über das Dorf", "Hoch in die Wolken", "Raketenstart", "Im Weltall", "Beim Saturn", "Mondlandung", "Auf dem Mond"};
 
+static void outro_start(void);
 static void ablauf_setzen(int a)
 {
     ablauf = a;
@@ -484,10 +485,16 @@ static void ablauf_setzen(int a)
     case A_MALEN: station_start(R_MALEN); break;
     case A_SCHLUSS: geschichte_start(SZ_SCHLUSS); break;
     default:
-        wechsel(Z_ENDE); musik_wahl(9);
-        konfetti(80);
+        outro_start();
         break;
     }
+}
+static void ende_zeigen(void)
+{
+    teilchen_weg();
+    musik_lautstaerke(100);
+    wechsel(Z_ENDE); musik_wahl(9);
+    konfetti(80);
 }
 static void ablauf_weiter(void)
 {
@@ -513,6 +520,7 @@ static void ablauf_weiter(void)
 #include "raetsel.c"
 #include "malen.c"
 #include "beste.c"
+#include "outro.c"
 
 /* ================= Titel ================= */
 #define MENUE_N 6
@@ -715,6 +723,9 @@ int spiel_tick(const Eingabe *ein)
             else { wechsel(Z_BESTE); }
         }
         break;
+    case Z_OUTRO:
+        if (outro_tick(&e, gedrueckt(e.zurueck, alt.zurueck))) ende_zeigen();
+        break;
     case Z_NAME:
         if (name_tick(&e, gedrueckt(e.ok, alt.ok))) { beste_eintragen(name_ein, sterne, stufe); erreicht = 0; speichern(); wechsel(Z_BESTE); }
         break;
@@ -746,6 +757,7 @@ void spiel_zeichnen(void)
         break;
     case Z_STATION: case Z_MALEN: station_zeichnen(); break;
     case Z_ENDE: ende_zeichnen(); break;
+    case Z_OUTRO: outro_zeichnen(); break;
     case Z_NAME: name_zeichnen(); break;
     case Z_BESTE: beste_zeichnen(); break;
     default: break;
@@ -778,7 +790,8 @@ void spiel_debug_start(int n)
     else if (n == 23) { etappe = 6; ablauf_setzen(A_RUECKGABE); }
     else if (n == 24) { etappe = 6; ablauf_setzen(A_PARTY); }
     else if (n == 25) { etappe = 6; ablauf_setzen(A_SCHLUSS); }
-    else if (n == 30) { sterne = 123; ablauf_setzen(A_ENDE); }
+    else if (n == 30) { sterne = 123; ende_zeigen(); }
+    else if (n == 31) { sterne = 123; outro_start(); }
 }
 
 /* ================= Bilder fuer die Dave-Box-Schachtel ================= */
