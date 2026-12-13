@@ -220,7 +220,18 @@ static void o_innen(void)
     tab_ellipse(110, 40, 40, 20, L_KALT, 3);
 }
 
-static int merle_jacke = 1;         /* 1 = Leo-Jacke (in der Rakete), 0 = Raumanzug */
+static int merle_jacke = 0;         /* Merle traegt auf der ganzen Reise den Raumanzug (die Leo-Jacke bleibt zu Hause) */
+/* Mit Helm muessen die Haare im Helm bleiben: alles ausserhalb der Glaskugel wird zurueckgesetzt */
+static unsigned char mn_rette[W * H];
+static void mn_helm_schnitt(int cx, int cy, int r)
+{
+    int x, y;
+    for (y = cy - r - 20; y <= cy + r + 20; y++)
+        for (x = cx - r - 30; x <= cx + r + 30; x++) {
+            int dx = x - cx, dy = y - cy;
+            if ((unsigned)x < W && (unsigned)y < H && dx * dx + dy * dy >= r * r) fb[y * W + x] = mn_rette[y * W + x];
+        }
+}
 /* Leo-Jacke: weinrot, gesteppt, pinke Leo-Flecken */
 static void o_jacke(int cx, int y0, int w, int h)
 {
@@ -246,7 +257,7 @@ static void merle_nah(int cx, int cy, int bx, int by, int mund, int lid, int fra
 {
     int x, y, i, alt = merle_jacke;
     licht_pruefen();
-    if (helm) merle_jacke = 0;
+    if (helm) { merle_jacke = 0; memcpy(mn_rette, fb, sizeof mn_rette); }
     /* Haare hinten: oben rund, dann glatt bis ueber die Schultern */
     for (y = -46; y <= 60; y++) {
         int b = y < -6 ? (int)sqrtf((float)(42 * 42 - (y + 6) * (y + 6) * 42 * 42 / (40 * 40))) : 42 + (y > 26 ? (y - 26) / 4 : 0);
@@ -260,6 +271,7 @@ static void merle_nah(int cx, int cy, int bx, int by, int mund, int lid, int fra
             px(cx + x, cy + y, c);
         }
     }
+    if (helm) mn_helm_schnitt(cx, cy + 10, 63);
     /* Kleidung */
     if (merle_jacke) o_jacke(cx, cy + 48, 58, 50);
     else { oval(cx, cy + 82, 60, 30, F_LINIE, F_ANZUG); ellipse_licht(cx, cy + 82, 60, 30); rechteck(cx - 18, cy + 50, 36, 6, F_GRAU); rahmen(cx - 18, cy + 50, 36, 6, F_LINIE); fkreis(cx - 30, cy + 66, 5, F_BLAU); }
@@ -274,6 +286,7 @@ static void merle_nah(int cx, int cy, int bx, int by, int mund, int lid, int fra
             if (d < (long)30 * 30 * 36 * 36 && d > (long)22 * 22 * 36 * 36 && fb[yy * W + xx] == F_HAUT && (x + y) % 2 == 0) fb[yy * W + xx] = F_HAUT2;
         }
     /* Haare vorn ueber den Schultern */
+    if (helm) memcpy(mn_rette, fb, sizeof mn_rette);
     for (i = 0; i < 2; i++) {
         int s = i ? 1 : -1;
         for (y = 0; y < 52; y++) {
@@ -282,6 +295,7 @@ static void merle_nah(int cx, int cy, int bx, int by, int mund, int lid, int fra
             for (x = x0; x <= x1; x++) px(cx + s * x, cy + 8 + y, x == x0 || x == x1 ? F_LINIE : y > 28 + (x % 3) * 3 ? F_SATURN1 : (x + y / 3) % 6 == 0 ? F_HAAR2 : F_HAAR);
         }
     }
+    if (helm) mn_helm_schnitt(cx, cy + 10, 63);
     /* Pony: schraeg, rechts im Bild laenger, einzelne Straehnen */
     for (x = -31; x <= 31; x++) {
         int unten = cy - 30 + (x + 31) * (x + 31) * 22 / (62 * 62) + abs(((x + 40) % 8) - 4) / 2;
@@ -402,6 +416,7 @@ static void merle_profil(int cx, int cy, int mund, int lid, int helm)
         for (x = bx; x <= fx; x++) px(cx + x, cy + y, x >= fx - 1 ? F_LINIE : F_HAUT);
     }
     /* Haare: Kappe, Pony, langer Schopf hinten; Spitzen heller */
+    if (helm) memcpy(mn_rette, fb, sizeof mn_rette);
     for (y = -35; y <= 58; y++) {
         int r2 = 32 * 32 - (y + 4) * (y + 4);
         int xb = y < -4 ? (r2 > 0 ? -(int)sqrtf((float)r2) - 3 : -4) : -35 - (y + 4) / 5 + (y > 50 ? (y - 50) * 2 : 0);
@@ -416,6 +431,7 @@ static void merle_profil(int cx, int cy, int mund, int lid, int helm)
         }
     }
     for (x = 6; x <= merle_profil_x(-12) + 1; x += 3) { px(cx + x, cy - 10, F_HAAR); px(cx + x + 1, cy - 10, F_HAAR2); }   /* Ponyspitzen */
+    if (helm) mn_helm_schnitt(cx + 2, cy + 2, 59);
     /* Ohr guckt durch die Haare */
     oval(cx - 9, cy + 4, 4, 6, F_LINIE, F_HAUT); px(cx - 9, cy + 4, F_HAUT2); px(cx - 9, cy + 5, F_HAUT2);
     /* Wange, Nasenloch */
@@ -706,9 +722,7 @@ static void o_bild(void)
             globus(236 - (int)(a * 12), 58, 24, o_ms / 9000.0f, 0);
             boden3d(0, 112, H, o_ms * 0.004f, o_ms * 0.012f);
             kosmo_zeichnen(226 - (int)(a * 16), 176, 1, 0, 0, t > 4.0f && t < 6.0f);
-            merle_jacke = 0;
             merle_profil(mx - 10, 98 - o_hopp(1), m, 0, 1);
-            merle_jacke = 1;
             break;
         }
         rechteck(0, 0, W, H, F_DUNKEL);
@@ -889,7 +903,7 @@ static void o_bild(void)
         int wack = (int)(sinf(t * 9.0f) * 3);
         o_innen();
         leuchten(40 + (int)(a * 240), 40, 50, L_KALT, 1);
-        merle_nah(160, 64, 0, -1, m, 0, 0, 1);
+        merle_nah(160, 64, 0, -1, m, 0, 0, 0);
         rechteck(0, 146, W, 30, F_GRAU2);
         for (i = 0; i < 8; i++) fkreis(30 + i * 38, 154, 3, (tick_nr / 10 + i) % 4 ? F_GELB : F_ROT);
         o_steuer(160, 128, wack);
@@ -898,7 +912,7 @@ static void o_bild(void)
     }
     case T_STEIF:       /* "ganz ruhig, ganz steif": stocksteif, grosse Augen, ein Schweisstropfen */
         o_innen();
-        merle_nah(160, 64, 0, 0, m ? 1 : 0, 0, 0, 1);
+        merle_nah(160, 64, 0, 0, m ? 1 : 0, 0, 0, 0);
         rechteck(0, 146, W, 30, F_GRAU2);
         o_steuer(160, 128, 0);
         fellipse(196, 46 + (int)(fmodf(t * 8, 12)), 2, 3, P_BLAU + 5); px(196, 44 + (int)(fmodf(t * 8, 12)), F_WEISS);
