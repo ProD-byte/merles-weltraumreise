@@ -61,6 +61,40 @@ static void v_titel(float t)
     }
 }
 
+/* Dorf bei Nacht hinter dem Huegel: richtige Haeuser aus dem Ballon-Dorf, abgedunkelt,
+   die Fenster leuchten warm. Die Hauswaende stehen hinter der Huegelkante, nichts schwebt. */
+static int v_kamm(int x) { float q = (x - 250) / 220.0f; return 228 - (int)(78 * sqrtf(fmaxf(0.0f, 1.0f - q * q))); }
+static void v_nachtdorf(void)
+{
+    static const short HX[6] = {172, 196, 222, 248, 270, 294}, HW[6] = {18, 16, 20, 14, 18, 16}, HH[6] = {14, 12, 15, 12, 14, 12};
+    static const unsigned char DACH[6] = {F_ROT, F_HOLZ2, F_ROT, F_ROT, F_HOLZ2, F_ROT};
+    int i, x, y;
+    memcpy(mn_rette, fb, sizeof mn_rette);
+    for (i = 0; i < 5; i++) { int tx = 186 + i * 27; fellipse(tx, v_kamm(tx) - 6, 5, 9, F_TANNE); }     /* Baeume hinter den Haeusern */
+    for (i = 0; i < 6; i++) {
+        haus_wand = i & 1 ? F_HELLBRAUN : F_WEISS; haus_fachwerk = i == 4;
+        haus(HX[i], v_kamm(HX[i] + HW[i] / 2) + 2, HW[i], HH[i], DACH[i], i == 2);
+    }
+    haus_wand = haus_fachwerk = -1;
+    for (y = 60; y < 166; y++)                  /* nachtblau: nur was neu gezeichnet wurde */
+        for (x = 160; x < W; x++)
+            if (fb[y * W + x] != mn_rette[y * W + x]) fb[y * W + x] = ltab[L_DUNKEL2][fb[y * W + x]];
+    for (i = 0; i < 6; i++) {                   /* Fenster leuchten warm, eins geht ab und zu aus */
+        int gy = v_kamm(HX[i] + HW[i] / 2) + 2, k;
+        for (k = 0; k < 2; k++) {
+            int fx = k ? HX[i] + HW[i] - 7 : HX[i] + 3, fy = gy - HH[i] + 3;
+            if (HW[i] <= 11 || (i * 3 + k + v_ms / 1700) % 7 == 0) continue;
+            rechteck(fx + 1, fy + 1, 2, 2, F_GELB);
+        }
+    }
+    /* Huegel davor, mit hellerer Kante im Mondlicht */
+    for (x = 0; x < W; x++) {
+        int t = v_kamm(x);
+        if (x < 150) { float q = (x - 60) / 150.0f; int t2 = 214 - (int)(70 * sqrtf(fmaxf(0.0f, 1.0f - q * q))); if (t2 < t) t = t2; }
+        vlinie(x, t, 165, F_TANNE2); px(x, t, F_TANNE);
+    }
+}
+
 static void vorspann_zeichnen(void)
 {
     float t = v_ms / 1000.0f;
@@ -102,9 +136,7 @@ static void vorspann_zeichnen(void)
             long z = (v_ms + y * 1900) % 2600;
             if (z < 500) { int x = 260 - (int)(z / 4) - y * 50, yy = 30 + y * 12 + (int)(z / 18); for (i = 0; i < 12; i++) px(x + i * 2, yy - i, i < 3 ? F_WEISS : F_SCHNEE3); }
         }
-        fellipse(250, 222, 220, 84, F_TANNE2);                       /* Huegel */
-        fellipse(60, 214, 150, 70, F_TANNE);
-        for (y = 0; y < 5; y++) { int hx = 186 + y * 24, hy = 128 + (y & 1) * 4 + y * 2; { int d; rechteck(hx, hy, 14, 12, F_LINIE); for (d = 0; d < 8; d++) rechteck(hx - 1 + d, hy - d, 16 - 2 * d, 1, F_LINIE); } if ((y + v_ms / 900) % 3) rechteck(hx + 5, hy + 4, 4, 4, F_GELB); }   /* Fenster im Dorf */
+        v_nachtdorf();
         merle_jacke = 1;                        /* zu Hause noch in ihrer Leo-Jacke */
         merle_profil(110, 100 - (int)(f * 4), f > 0.55f ? 1 : 0, f > 0.8f ? 2 : 0, 0);
         merle_jacke = 0;
