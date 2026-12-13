@@ -49,6 +49,7 @@ int main(int argc, char **argv)
     if (argc == 3 && !strcmp(argv[1], "-cover")) { extern void spiel_cover(void); spiel_init(); spiel_cover(); write_bmp(argv[2]); return 0; }
     if (argc == 3 && !strcmp(argv[1], "-schachtel")) { extern void spiel_schachtel(void); spiel_init(); spiel_schachtel(); write_bmp(argv[2]); return 0; }
     if (argc == 3 && !strcmp(argv[1], "-hoch")) { extern void spiel_cover_hoch(void); spiel_init(); spiel_cover_hoch(); write_bmp(argv[2]); return 0; }
+    if (argc == 3 && !strcmp(argv[1], "-galerie")) { extern void spiel_galerie(void); spiel_init(); spiel_galerie(); write_bmp(argv[2]); return 0; }
     if (argc > 1 && !strcmp(argv[1], "-alle")) { alle = 1; argv++; argc--; }
     if (argc > 2 && !strcmp(argv[1], "-start")) { start = atoi(argv[2]); argv += 2; argc -= 2; }
     if (argc < 3) { fprintf(stderr, "pcshot [-alle] [-start n] ordner tick...\n"); return 1; }

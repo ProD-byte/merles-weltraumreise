@@ -586,15 +586,19 @@ static void titel_zeichnen(void)
     float t = (float)tick_nr;
     weltraum_hg(t * 0.3f);
     sterne3d(160, 90, 0.003f, 0);                          /* Sterne kommen langsam aus der Tiefe */
-    saturn_zeichnen(258, 52, 26, 0.0f, 0, 1);
+    {   /* rechts unten: Saturn ohne Ringe, die Rakete kreist suchend um ihn */
+        float w = t * 0.02f;
+        int rx = 272 + (int)(cosf(w) * 40), ry = 140 + (int)(sinf(w) * 14), hinten = sinf(w) < 0;
+        if (hinten) rakete_zeichnen(rx, ry, cosf(w + 1.57f) > 0 ? 1 : -1, 1, 0);
+        saturn_zeichnen(272, 140, 22, 0.0f, 0, 1);
+        if (!hinten) rakete_zeichnen(rx, ry, cosf(w + 1.57f) > 0 ? 1 : -1, 1, 0);
+    }
     globus(30, 210, 56, t / 1500.0f, 0);                   /* die Erde dreht sich */
     {   /* Mond mit Luno-Ohren */
-        fkreis(54, 40, 16, P_MOND + 11);
-        fkreis(48, 36, 3, P_MOND + 8); fkreis(60, 46, 4, P_MOND + 8); fkreis(58, 31, 2, P_MOND + 8);
-        if ((tick_nr / 120) % 3 == 1) { fellipse(64, 20, 2, 6, F_WEISS); fellipse(69, 21, 2, 6, F_WEISS); px(64, 20, F_ROSA); px(69, 21, F_ROSA); }
+        fkreis(44, 120, 16, P_MOND + 11);
+        fkreis(38, 116, 3, P_MOND + 8); fkreis(50, 126, 4, P_MOND + 8); fkreis(48, 111, 2, P_MOND + 8);
+        if ((tick_nr / 120) % 3 == 1) { fellipse(54, 100, 2, 6, F_WEISS); fellipse(59, 101, 2, 6, F_WEISS); px(54, 100, F_ROSA); px(59, 101, F_ROSA); }
     }
-    /* Rakete fliegt im Kreis */
-    rakete_zeichnen(160 + (int)(cosf(t * 0.012f) * 120), 70 + (int)(sinf(t * 0.024f) * 14), 1, 1, 0);
     text_mitte(8, "Merles", F_PINK, 2);
     text_mitte(36, "Weltraumreise", F_GELB, 3);
     text_mitte(80, "Wer hat die Saturnringe geklaut?", F_HELM, 1);
@@ -620,6 +624,9 @@ static void ende_zeichnen(void)
         fkreis(70, 120, 6, P_MOND + 8); fkreis(96, 140, 8, P_MOND + 8);
         luno_zeichnen(80, 100, 1, 0, 0, 1);
     }
+    /* Merle und Kosmo schweben jubelnd im All */
+    merle_astronaut(196, 160 - ((tick_nr / 12) & 1) * 3, (tick_nr / 12) & 1 ? 2 : 4, 0);
+    kosmo_zeichnen(250, 160 - ((tick_nr / 12 + 1) & 1) * 3, 1, 2, 0, 1);
     teilchen_zeichnen();
     text_mitte(8, "Geschafft!", F_GELB, 3);
     sprintf(s, "Du hast %d Sterne gesammelt!", sterne);
@@ -909,6 +916,17 @@ void spiel_debug_start(int n)
 }
 
 /* ================= Bilder fuer die Dave-Box-Schachtel ================= */
+/* Testbild: alle grossen Kartenbilder nebeneinander (nur fuer die Pruefung am PC) */
+void spiel_galerie(void)
+{
+    int i;
+    rechteck(0, 0, W, H, F_GRAU2);
+    for (i = 0; i < 15 && i + (getenv("SEITE") ? 15 : 0) < B_ANZAHL; i++) {
+        int b = i + (getenv("SEITE") ? 15 : 0), x = 4 + (i % 5) * 63, y = 4 + (i / 5) * 64;
+        rechteck(x, y, 60, 58, F_KARTE2);
+        bildchen_gross(b, x + 30, y + 29);
+    }
+}
 void spiel_cover(void)
 {
     tick_nr = 200;

@@ -124,16 +124,30 @@ static void ballon_zeichnen(int cx, int cy, int flamme, int wackel)
         fellipse(cx, cy + 30 - h / 3, 3, h / 3 + 1, P_FEUER + 11);
         fellipse(cx, cy + 30 - h / 4, 1, h / 4 + 1, P_FEUER + 15);
     }
-    /* Merle und Kosmo schauen aus dem Korb */
-    merle_kopf(cx - 14, ky - 11 + wackel, 0);
-    {   /* Kosmos Helm */
-        int kx = cx + 8, kyy = ky - 5;
-        fkreis(kx, kyy, 6, F_ANZUG);
-        fkreis(kx + 1, kyy, 4, F_HELM2);
-        px(kx, kyy - 1, F_WEISS); px(kx + 3, kyy - 1, F_WEISS);
-        vlinie(kx, kyy - 9, kyy - 6, F_ANZUG2); px(kx, kyy - 10, (tick_nr / 15) & 1 ? F_ROT : F_ORANGE);
-        kreislinie(kx, kyy, 6, F_LINIE);
-        kugel_licht(kx, kyy, 6, 0);
+    /* Merle und Kosmo schauen aus dem Korb, beide mit Gesicht nach vorn */
+    {   /* Merle: blondes Haar, seitlicher Pony, offene Haare ueber den Korbrand */
+        int mx = cx - 5, my = ky - 7 + wackel, x, y;
+        for (y = -8; y <= 7; y++)
+            for (x = -8; x <= 8; x++) {
+                int d = x * x + (y + 1) * (y + 1);
+                if (y < 0 ? d > 64 : abs(x) > 8 - (y > 4)) continue;
+                px(mx + x, my + y, d >= 50 && y < 0 ? F_LINIE : abs(x) == 8 ? F_LINIE : y > 3 ? F_SATURN1 : (x + 20) % 4 == 0 ? F_HAAR2 : F_HAAR);
+            }
+        fellipse(mx, my + 1, 5, 5, F_HAUT);                                       /* Gesicht */
+        for (x = -5; x <= 5; x++) { int u = my - 3 + (x + 5) / 4; if (x > -4) vlinie(mx + x, my - 5, u, x > 2 ? F_SATURN1 : F_HAAR); }   /* Pony schraeg */
+        px(mx - 2, my + 1, F_LINIE); px(mx + 2, my + 1, F_LINIE);                 /* Augen */
+        px(mx - 3, my + 3, F_WANGE); px(mx + 3, my + 3, F_WANGE);
+        px(mx - 1, my + 4, F_MUND); px(mx, my + 4, F_MUND); px(mx + 1, my + 4, F_MUND);
+    }
+    {   /* Kosmo: Raumanzug-Helm mit Gesicht, Antenne blinkt */
+        int kx = cx + 7, kyy = ky - 6 + (wackel ? 0 : 1);
+        vlinie(kx, kyy - 11, kyy - 8, F_LINIE); fkreis(kx, kyy - 12, 1, (tick_nr / 15) & 1 ? F_ROT : F_ORANGE);
+        fkreis(kx, kyy, 8, F_LINIE); fkreis(kx, kyy, 7, F_ANZUG);
+        fkreis(kx, kyy + 1, 5, F_HELM2); fkreis(kx, kyy + 1, 4, F_HAUT);
+        rechteck(kx - 3, kyy - 3, 7, 2, F_HAAR2);                                  /* Stirnfransen */
+        px(kx - 2, kyy + 1, F_LINIE); px(kx + 2, kyy + 1, F_LINIE);
+        px(kx - 1, kyy + 3, F_LINIE); px(kx, kyy + 4, F_LINIE); px(kx + 1, kyy + 3, F_LINIE);
+        px(kx - 4, kyy - 4, F_WEISS); px(kx - 5, kyy - 3, F_WEISS);              /* Glanz auf dem Helm */
     }
     /* Korb aus Weide */
     rechteck(cx - 12, ky, 25, 13, F_LINIE);
@@ -648,5 +662,72 @@ static void bildchen(int b, int cx, int cy)
     case B_FLUGZEUG: flugzeug_zeichnen(cx, cy, 0); break;
     case B_ASTEROID: asteroid_zeichnen(cx, cy, 12, 0); break;
     default: bild_gross(&D_HERZ, cx - 9, cy - 8, 2); break;
+    }
+}
+
+/* gefuellter Fuenfzackstern mit Umriss und Glanz, frei skalierbar */
+static void stern_gross(int cx, int cy, int r)
+{
+    int x, y, k;
+    float px_[10], py_[10];
+    for (k = 0; k < 10; k++) { float w = -1.5708f + k * 0.62832f, rr = k & 1 ? r * 0.45f : (float)r; px_[k] = cx + cosf(w) * rr; py_[k] = cy + 2 + sinf(w) * rr; }
+    for (y = cy - r - 1; y <= cy + r + 3; y++)
+        for (x = cx - r - 1; x <= cx + r + 1; x++) {
+            int innen = 0, rand = 0, a, b;
+            for (a = 0, b = 9; a < 10; b = a++)
+                if (((py_[a] > y + 0.5f) != (py_[b] > y + 0.5f)) && (x + 0.5f < (px_[b] - px_[a]) * (y + 0.5f - py_[a]) / (py_[b] - py_[a]) + px_[a])) innen = !innen;
+            if (!innen) continue;
+            {   /* Rand: ein Nachbar draussen */
+                int d, dx[4] = {1, -1, 0, 0}, dy[4] = {0, 0, 1, -1};
+                for (d = 0; d < 4 && !rand; d++) {
+                    int in2 = 0; float qx = x + dx[d] + 0.5f, qy = y + dy[d] + 0.5f;
+                    for (a = 0, b = 9; a < 10; b = a++)
+                        if (((py_[a] > qy) != (py_[b] > qy)) && (qx < (px_[b] - px_[a]) * (qy - py_[a]) / (py_[b] - py_[a]) + px_[a])) in2 = !in2;
+                    if (!in2) rand = 1;
+                }
+            }
+            px(x, y, rand ? F_LINIE : (x - cx) + (y - cy) < -r / 3 ? F_WEISS : (x - cx) + (y - cy) > r / 2 ? F_GOLD : F_GELB);
+        }
+}
+static void herz_gross(int cx, int cy, int r)
+{
+    int x, y;
+    for (y = -r; y <= r; y++)
+        for (x = -r; x <= r; x++) {
+            float fx = x / (float)r * 1.2f, fy = -y / (float)r * 1.3f + 0.25f, q = fx * fx + fy * fy - 1, v = q * q * q - fx * fx * fy * fy * fy;
+            float fx2 = (abs(x) + 1) / (float)r * 1.2f, fy2 = -(y - 1) / (float)r * 1.3f + 0.25f, q2 = fx2 * fx2 + fy2 * fy2 - 1, v2 = q2 * q2 * q2 - fx2 * fx2 * fy2 * fy2 * fy2;
+            if (v > 0) continue;
+            px(cx + x, cy + y, v2 > 0 ? F_LINIE : (x < -r / 3 && y < -r / 4) ? F_ROSA : F_ROT);
+        }
+}
+/* grosse Bilder fuer die Karten beim Lesen und Schatten: neu gezeichnet, nicht hochgezoomt */
+static void bildchen_gross(int b, int cx, int cy)
+{
+    int i, y;
+    switch (b) {
+    case B_UFO: ufo_zeichnen(cx, cy + 4, 2); break;
+    case B_MOND: mond_klein(cx, cy, 22); break;
+    case B_HELM:
+        fkreis(cx, cy, 23, F_LINIE); fkreis(cx, cy, 22, F_ANZUG); fkreis(cx + 3, cy + 2, 15, F_LINIE); fkreis(cx + 3, cy + 2, 14, F_HELM2);
+        fellipse(cx - 2, cy - 5, 3, 5, F_WEISS); rechteck(cx - 20, cy + 16, 40, 7, F_ANZUG2); rahmen(cx - 21, cy + 15, 42, 9, F_LINIE); break;
+    case B_RING:
+        for (i = 0; i < 5; i++) kreislinie(cx, cy + 3, 19 - i, i == 0 || i == 4 ? F_LINIE : i == 1 ? P_GOLD + 8 : P_GOLD + 5);
+        fkreis(cx, cy - 18, 6, F_LINIE); fkreis(cx, cy - 18, 5, F_TUERKIS); fkreis(cx - 2, cy - 20, 1, F_WEISS); break;
+    case B_ERDE: erde_zeichnen(cx, cy, 22); break;
+    case B_STERN: stern_gross(cx, cy, 22); break;
+    case B_BALLON:
+        for (y = -20; y <= 18; y++) { int w = (int)(18 * sqrtf(fmaxf(0.0f, 1.0f - (float)(y * y) / 400.0f))); if (y > 8) w -= (y - 8); if (w < 1) continue; rechteck(cx - w - 1, cy - 6 + y, 2 * w + 3, 1, F_LINIE); rechteck(cx - w, cy - 6 + y, 2 * w + 1, 1, ((y + 20) / 8) & 1 ? F_GELB : F_ROT); }
+        linie(cx - 9, cy + 12, cx - 5, cy + 20, F_HOLZ2); linie(cx + 9, cy + 12, cx + 5, cy + 20, F_HOLZ2);
+        rechteck(cx - 7, cy + 20, 15, 8, F_LINIE); rechteck(cx - 6, cy + 21, 13, 6, F_HOLZ); break;
+    case B_SONNE:       /* klare Sonne mit Strahlen, ohne Punktschein */
+        for (i = 0; i < 12; i++) { float w = i * 0.5236f; int x1 = cx + (int)(cosf(w) * 14), y1 = cy + (int)(sinf(w) * 14), x2 = cx + (int)(cosf(w) * (i & 1 ? 19 : 23)), y2 = cy + (int)(sinf(w) * (i & 1 ? 19 : 23)); linie(x1, y1, x2, y2, F_ORANGE); linie(x1 + 1, y1, x2 + 1, y2, F_GELB); }
+        fkreis(cx, cy, 13, F_LINIE); fkreis(cx, cy, 12, F_GELB); fkreis(cx + 2, cy + 2, 9, F_GELB); fellipse(cx + 4, cy + 5, 6, 4, F_GOLD); fkreis(cx - 4, cy - 4, 3, F_WEISS);
+        break;
+    case B_MONDHASE: mond_klein(cx + 16, cy + 14, 10); luno_zeichnen(cx - 4, cy + 27, 1, 0, 0, 1); break;
+    case B_SATURN: saturn_zeichnen(cx, cy, 13, 1.0f, -1, 1); break;
+    case B_PLANET: fkreis(cx, cy, 22, F_LINIE); fkreis(cx, cy, 21, F_LILA); fellipse(cx, cy - 6, 20, 4, F_PINK); fellipse(cx, cy + 9, 18, 4, F_PINK); fkreis(cx - 8, cy - 9, 4, F_ROSA); break;
+    case B_ASTEROID: asteroid_zeichnen(cx, cy, 15, 0); break;
+    case B_HERZ: herz_gross(cx, cy, 22); break;
+    default: bildchen(b, cx, cy); break;
     }
 }

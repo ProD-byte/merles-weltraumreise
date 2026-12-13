@@ -631,6 +631,7 @@ static void etappe_zeichnen(void)
             if (countdown >= 50) sprintf(s, "%d", countdown / 50); else strcpy(s, "Start!");
             text_mitte(110, s, (tick_nr / 6) & 1 ? F_GELB : F_WEISS, countdown >= 50 ? 4 : 3);
             hud();
+            ruf_sx = 272; ruf_sy = 92;      /* beide sitzen schon in der Rakete */
             kosmo_ruf_zeichnen();
             return;
         }
@@ -714,6 +715,7 @@ static void etappe_zeichnen(void)
     }
     teilchen_zeichnen();
     hud();
+    ruf_sx = etappe == E_MOND ? 60 : (int)sx; ruf_sy = etappe == E_MOND ? 150 : (int)sy;
     kosmo_ruf_zeichnen();
     if (e_t < 150 && etappe != E_LANDUNG) {
         static const char *const hilfe[ETAPPEN] = {

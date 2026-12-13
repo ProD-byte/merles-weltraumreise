@@ -145,7 +145,14 @@ static void funkbild(int wer, int mund, int redet)
     rahmen(x0 - 1, y0 - 1, w + 2, h + 2, F_LINIE);
     rahmen(x0 - 2, y0 - 2, w + 4, h + 4, F_GRAU);
     rahmen(x0 - 3, y0 - 3, w + 6, h + 6, F_LINIE);
-    text_roh(x0 + 2, y0 + h - 12, "FUNK", (tick_nr / 20) & 1 ? F_ROT : F_ORANGE, 1);
+    {   /* Schild "FUNK" als Reiter oben auf dem Rahmen, mit blinkender Lampe */
+        int an = (tick_nr / 20) & 1;
+        rechteck(x0 - 3, y0 - 15, 50, 13, F_LINIE);
+        rechteck(x0 - 2, y0 - 14, 48, 11, F_GRAU2);
+        text_roh(x0 + 2, y0 - 14, "FUNK", F_WEISS, 1);
+        fkreis(x0 + 39, y0 - 9, 3, F_LINIE); fkreis(x0 + 39, y0 - 9, 2, an ? F_ROT : F_DUNKEL);
+        if (an) px(x0 + 38, y0 - 10, F_WEISS);
+    }
 }
 
 /* ---------- Buehnen ---------- */
@@ -307,7 +314,7 @@ static void geschichte_zeichnen(void)
     if (b->kosmo_x) { kosmo_zeichnen(b->kosmo_x, 188, 1, wer == WER_KOSMO ? mund : 0, wer == WER_KOSMO, g_szene == SZ_PARTY || g_szene == SZ_ANFANG); if (wer == WER_KOSMO) { zx = b->kosmo_x; zy = 140; } }
     if (b->funk >= 0) {
         int fw = b->funk;
-        if (g_szene == SZ_HOEHLE || g_szene == SZ_PARTY) { if (wer != WER_ORION) fw = -1; }
+        if (wer != fw) fw = -1;     /* Funkbild nur, solange wirklich jemand von weit weg funkt */
         if (fw >= 0) { funkbild(fw, wer == fw ? mund : 0, wer == fw); if (wer == fw) { zx = 270; zy = 78; } }
     }
     if (wer == WER_SATURN && g_szene == SZ_ANFANG) { zx = 60; zy = 84; }
@@ -337,25 +344,36 @@ static void kosmo_tick(void)
     if (mund_jetzt(kosmo_timer, &m)) sprecher_mund = m;
     else { sprecher_mund = 0; if (++kosmo_ende > 40) kosmo_satz = -1; }
 }
-/* kleine Anzeige oben links waehrend des Flugs */
+/* Kosmo sitzt mit im Ballon/in der Rakete: normale Sprechblase oben, Zipfel zeigt zu Merle und Kosmo.
+   Die Blase weicht auf die andere Seite aus, wenn die beiden darunter sind. */
+static int ruf_sx = -1000, ruf_sy = -1000;
 static void kosmo_ruf_zeichnen(void)
 {
     char zeile[6][44];
-    int n, i, w = 0;
+    int n, i, w = 0, h, tx, rechts, nb, zx, y0 = 26, yb, rich, l;
     if (kosmo_satz < 0) return;
     n = umbrechen(saetze[kosmo_satz].text, zeile, 25);
     for (i = 0; i < n; i++) if (textbreite(zeile[i], 1) > w) w = textbreite(zeile[i], 1);
-    rechteck(4, 20, 36, 36, F_LINIE);
-    rechteck(5, 21, 34, 34, P_HIMMEL + 4);
-    {   /* Kosmos Kopf */
-        int cx = 22, cy = 40;
-        fkreis(cx, cy, 13, F_ANZUG); fkreis(cx, cy + 1, 10, F_HELM2); fkreis(cx, cy + 1, 9, F_HAUT);
-        rechteck(cx - 6, cy - 7, 12, 3, F_HAAR2);
-        rechteck(cx - 4, cy - 1, 2, 3, F_LINIE); rechteck(cx + 2, cy - 1, 2, 3, F_LINIE);
-        mund_zeichnen(cx, cy + 5, sprecher_mund, 0);
-        px(cx - 6, cy - 7, F_WEISS);
+    h = n * 16 + 4;
+    rechts = ruf_sx > -30 && ruf_sx < 14 + w + 34 && ruf_sy < y0 + h + 40;
+    if (rechts) {               /* rechts schmaler umbrechen, damit links Platz fuer Merle bleibt */
+        n = umbrechen(saetze[kosmo_satz].text, zeile, 19); w = 0;
+        for (i = 0; i < n; i++) if (textbreite(zeile[i], 1) > w) w = textbreite(zeile[i], 1);
+        h = n * 16 + 4;
     }
-    rechteck(44, 20, w + 10, n * 16 + 4, F_LINIE);
-    rechteck(45, 21, w + 8, n * 16 + 2, F_WEISS);
-    for (i = 0; i < n; i++) text_roh(49, 22 + i * 16, zeile[i], F_LINIE, 1);
+    tx = rechts ? W - 6 - (w + 10) : 6;
+    rechteck(tx + 2, y0 + 2, w + 10, h, F_LINIE);                       /* Schatten */
+    rechteck(tx, y0, w + 10, h, F_WEISS); rahmen(tx, y0, w + 10, h, F_LINIE);
+    nb = textbreite(SPRECHER_NAME[WER_KOSMO], 1) + 8;                    /* Namensschild wie in der Geschichte */
+    rechteck(tx + 6, y0 - 11, nb, 12, F_LINIE);
+    rechteck(tx + 7, y0 - 10, nb - 2, 11, SPRECHER_FARBE[WER_KOSMO]);
+    text_roh(tx + 10, y0 - 10, SPRECHER_NAME[WER_KOSMO], F_WEISS, 1);
+    for (i = 0; i < n; i++) text_roh(tx + 5, y0 + 2 + i * 16, zeile[i], F_LINIE, 1);
+    /* Zipfel nach unten, schraeg in Richtung der beiden */
+    yb = y0 + h - 1;
+    zx = ruf_sx < tx + 14 ? tx + 14 : ruf_sx > tx + w - 4 ? tx + w - 4 : ruf_sx;
+    rich = ruf_sx < zx - 10 ? -1 : ruf_sx > zx + 10 ? 1 : 0;
+    l = 9;
+    for (i = 0; i < l; i++) { int b = (l - i) / 2, m = zx + rich * i * 2 / 3; rechteck(m - b, yb + i, 2 * b + 1, 1, F_WEISS); px(m - b - 1, yb + i, F_LINIE); px(m + b + 1, yb + i, F_LINIE); }
+    px(zx + rich * l * 2 / 3, yb + l, F_LINIE);
 }

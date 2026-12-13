@@ -3,6 +3,10 @@
    Falsche Antworten kosten nichts. */
 
 static void malen_start(void);
+static int r_blase_da(void);
+/* Hinweis unten; weicht, solange Kosmo dort etwas Kurzes sagt */
+static void text_mitte(int y, const char *s, int c, int sk);
+static void r_hinweis(int y, const char *s, int c, int sk) { if (!r_blase_da()) text_mitte(y, s, c, sk); }
 static int malen_tick(const Eingabe *e);
 static void malen_zeichnen(void);
 static void malen_auto(Eingabe *e);
@@ -407,6 +411,7 @@ static void tank_zeichnen(void)
     for (i = 0; i < 5; i++) rechteck(9, 177 - i * 9, 12, 8, i < r_tank ? (i < 2 ? F_ORANGE : F_HELLGRUEN) : F_GRAU2);
 }
 
+static int r_blase_da(void) { return kosmo_satz >= 0 && r_timer >= 2 && r_meldung == NULL && textbreite(saetze[kosmo_satz].text, 1) + 10 < 240; }
 static void station_zeichnen(void)
 {
     static const char *const titel[R_ANZAHL] = {"Treibstoff tanken", "Funkspruch", "Weltraum-Puzzle", "Sternbild", "Lesen", "Schatten-Rätsel", "Ausmalbild"};
@@ -423,7 +428,15 @@ static void station_zeichnen(void)
     }
     if (r_anzahl > 1) {
         int nr = r_nr + 1 > r_anzahl ? r_anzahl : r_nr + 1;
-        if (r_art == R_LESEN || r_art == R_SCHATTEN) { sprintf(s, "%d von %d", nr, r_anzahl); text(4, 40, s, F_SCHNEE2, 1); }
+        if (r_art == R_LESEN || r_art == R_SCHATTEN) {   /* Fortschritt als kleine Punkte unter dem Titel */
+            int k, x0 = 160 - (r_anzahl - 1) * 6;
+            for (k = 0; k < r_anzahl; k++) {
+                int x = x0 + k * 12, fertig = k < r_nr || (k == r_nr && r_gut);
+                fkreis(x, 34, 3, F_LINIE);
+                fkreis(x, 34, 2, fertig ? F_GELB : k == r_nr ? ((tick_nr / 15) & 1 ? F_WEISS : F_SCHNEE2) : F_GRAU2);
+                if (fertig) px(x - 1, 33, F_WEISS);
+            }
+        }
         else { sprintf(s, "Aufgabe %d von %d", nr, r_anzahl); text_mitte(38, s, F_SCHNEE2, 1); }
     }
 
@@ -448,7 +461,7 @@ static void station_zeichnen(void)
             kanister(x, y, r_opt[i], r_falsch_opt[i] ? F_GRAU2 : F_ROT);
             if (i == r_wahl && !r_flug && !r_gut) auswahl_rahmen(x, y, 44, 36);
         }
-        text_mitte(186, "Kanister klicken oder Zahl tippen", F_SCHNEE2, 1);
+        r_hinweis(186, "Kanister klicken oder Zahl tippen", F_SCHNEE2, 1);
         break;
     case R_WORT: {
         int n = (int)strlen(r_wort->wort), x0 = (W - 40 - n * 20) / 2;
@@ -471,7 +484,7 @@ static void station_zeichnen(void)
             text(x - 4, y - 8, t, F_WEISS, 1);
             if (i == r_wahl) kreislinie(x, y, 13, (tick_nr / 8) & 1 ? F_GELB : F_ORANGE);
         }
-        text_mitte(186, "Buchstaben klicken oder tippen", F_SCHNEE2, 1);
+        r_hinweis(186, "Buchstaben klicken oder tippen", F_SCHNEE2, 1);
         break;
     }
     case R_LESEN: case R_SCHATTEN: {
@@ -481,16 +494,16 @@ static void station_zeichnen(void)
             text_bei(160, 50, r_wort->wort, F_WEISS, 3);
         } else {
             r_karte(126, 40, 68, 62, F_KARTE2);
-            bildchen(r_ding, 160, 70);
+            bildchen_gross(r_ding, 160, 71);
             text_bei(104, 64, "\x1a", F_GELB, 2);
         }
         for (i = 0; i < r_karten_n; i++) {
             int x = karte_x(i);
             r_karte(x, ky, kw, 58, r_art == R_LESEN ? (r_falsch_k[i] ? F_GRAU2 : F_KARTE2) : F_KARTE);
-            if (r_art == R_LESEN) bildchen(r_karten[i], x + kw / 2, ky + 29);
+            if (r_art == R_LESEN) bildchen_gross(r_karten[i], x + kw / 2, ky + 29);
             else {          /* Schatten: Bild malen und alles ausser dem Grund schwarz machen */
                 int xx, yy;
-                bildchen(r_karten[i], x + kw / 2, ky + 29);
+                bildchen_gross(r_karten[i], x + kw / 2, ky + 29);
                 for (yy = ky + 1; yy < ky + 57; yy++) for (xx = x + 1; xx < x + kw - 1; xx++) if (fb[yy * W + xx] != F_KARTE) fb[yy * W + xx] = F_LINIE;
                 rechteck(x, ky, kw, 1, F_WEISS); rechteck(x, ky, 1, 58, F_WEISS);
                 if (r_falsch_k[i]) { linie(x + 4, ky + 4, x + kw - 5, ky + 53, F_ROT); linie(x + kw - 5, ky + 4, x + 4, ky + 53, F_ROT); }
@@ -498,7 +511,7 @@ static void station_zeichnen(void)
             if (i == r_wahl && !r_gut) auswahl_rahmen(x, ky, kw, 58);
             if (r_gut && i == r_richtig_karte) rahmen(x - 2, ky - 2, kw + 4, 62, F_HELLGRUEN);
         }
-        text_mitte(186, r_art == R_LESEN ? "Welches Bild passt zum Wort?" : "Welcher Schatten passt?", F_SCHNEE2, 1);
+        r_hinweis(186, r_art == R_LESEN ? "Welches Bild passt zum Wort?" : "Welcher Schatten passt?", F_SCHNEE2, 1);
         break;
     }
     case R_STERNBILD: {
@@ -517,7 +530,7 @@ static void station_zeichnen(void)
             text_roh(x + 4, y - 14, t, da ? F_GELB : F_HELM, 1);
         }
         if (sb_fertig_t) { text_mitte(150, sb_name, F_GELB, 2); if (sb_fertig_t % 20 == 1) glitzer(sb_x(zuf(sb_n)), sb_y(zuf(sb_n)), 6); }
-        else { sprintf(s, "Klick auf die %d!", sb_naechst + 1); text_mitte(186, s, F_GELB, 1); }
+        else { sprintf(s, "Klick auf die %d!", sb_naechst + 1); r_hinweis(186, s, F_GELB, 1); }
         break;
     }
     default: {   /* Puzzle */
@@ -538,7 +551,7 @@ static void station_zeichnen(void)
             if (t == pz_cur && pz_halt < 0) auswahl_rahmen((int)pz_x[t], (int)pz_y[t], pz_tw, pz_th);
         }
         if (puzzle_fertig() && (tick_nr / 10) % 4 == 0) glitzer(PZX + zuf(PZB), PZY + zuf(PZH), 3);
-        text_mitte(186, pz_taste_halt ? "Pfeile: Platz  Enter: hinlegen" : "Teile ins Bild ziehen", F_SCHNEE2, 1);
+        r_hinweis(186, pz_taste_halt ? "Pfeile: Platz  Enter: hinlegen" : "Teile ins Bild ziehen", F_SCHNEE2, 1);
         break;
     }
     }
@@ -548,9 +561,13 @@ static void station_zeichnen(void)
         r_karte((W - w) / 2, 104, w, 22, r_gut ? F_GRUEN : F_ORANGE);
         text_mitte(107, r_meldung, F_WEISS, 1);
     }
-    if (kosmo_satz >= 0 && r_timer >= 2 && (r_meldung == NULL)) {   /* kurzer Spruch als kleine Blase */
+    if (r_blase_da()) {   /* kurzer Spruch als kleine Blase */
         int w = textbreite(saetze[kosmo_satz].text, 1) + 10;
-        if (w < 240) { r_karte(W - 20 - w, 120, w, 20, F_WEISS); text_roh(W - 15 - w, 122, saetze[kosmo_satz].text, F_LINIE, 1); }
+        if (w < 240) {   /* unten in der Hinweiszeile, Zipfel zeigt zu Kosmo */
+            int bx = W - 44 - w, i;
+            r_karte(bx, 178, w, 18, F_WEISS); text_roh(bx + 5, 179, saetze[kosmo_satz].text, F_LINIE, 1);
+            for (i = 0; i < 5; i++) { vlinie(bx + w + i, 183 + i / 2, 191 - i / 2, F_WEISS); px(bx + w + i, 182 + i / 2, F_LINIE); px(bx + w + i, 192 - i / 2, F_LINIE); }
+        }
     }
 }
 
