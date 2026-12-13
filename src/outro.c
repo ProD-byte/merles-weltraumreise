@@ -182,7 +182,6 @@ static void o_glas(int cx, int cy, int r)
             if (aa < bb) tab_zeile(cy + y, cx + aa, cx + bb, ltab[L_HELL]);
         }
     }
-    tab_ellipse(cx - r / 2, cy - r / 2, r / 4, r / 6, L_HELL2, 2);
 }
 /* ein Moehrenkruemel, gross und sauber gezeichnet (kein vergroessertes Pixelbild) */
 static void o_kruemel(int cx, int cy, int r, float rot)
@@ -217,7 +216,11 @@ static void o_innen(void)
     int x;
     rechteck(0, 0, W, H, F_DUNKEL);
     for (x = 0; x < W; x += 40) vlinie(x, 0, H - 1, F_LINIE);
-    tab_ellipse(110, 40, 40, 20, L_KALT, 3);
+    linie(0, 52, W - 1, 52, F_LINIE);                                  /* Wandplatten */
+    for (x = 20; x < W; x += 40) {                                     /* kleine Kabinenlaempchen */
+        int an = ((x / 40) + (int)(o_ms / 700)) % 5 != 0;
+        fkreis(x, 38, 2, F_LINIE); px(x, 38, an ? (x / 40 % 3 == 0 ? F_HELLGRUEN : x / 40 % 3 == 1 ? F_GELB : P_BLAU + 6) : F_GRAU2);
+    }
 }
 
 /* ---------- Arme und Handschuhe mit Volumen (keine Striche) ---------- */
@@ -329,16 +332,18 @@ static void merle_nah(int cx, int cy, int bx, int by, int mund, int lid, int fra
     int x, y, i, alt = merle_jacke;
     licht_pruefen();
     if (helm) { merle_jacke = 0; memcpy(mn_rette, fb, sizeof mn_rette); }
-    /* Haare hinten: oben rund, dann glatt bis ueber die Schultern */
-    for (y = -46; y <= 60; y++) {
+    /* Haare hinten: oben rund, glatt bis auf die Schultern; Straehnen folgen der Kopfform, Spitzen heller */
+    for (y = -46; y <= 62; y++) {
         int b = y < -6 ? (int)sqrtf((float)(42 * 42 - (y + 6) * (y + 6) * 42 * 42 / (40 * 40))) : 42 + (y > 26 ? (y - 26) / 4 : 0);
         for (x = -b; x <= b; x++) {
-            int c = F_HAAR;
-            if (y > 50 && ((x + 60) % 7) * 2 + 48 < y) continue;                  /* Spitzen ungleich */
-            if (abs(x) >= b - 1) c = F_LINIE;
-            else if ((x + 60) % 9 == 0 && y > -30) c = y > 30 ? F_HAAR : F_HAAR2;  /* Straehnen */
-            else if (y > 34 || (y > 24 && (int)BAYER(cx + x, cy + y) > (34 - y) * 2)) c = F_SATURN1;   /* Spitzen heller */
-            else if (x < -b / 3 && x > -b / 3 - 6 && y < 30) c = F_SATURN1;      /* Glanz */
+            int c = F_HAAR, unten = 54 + abs(((x + 64) % 10) - 5);           /* spitz zulaufende Straehnen */
+            int st = (x * 44 / (b + 2) + 64) % 8;                           /* Straehne, laeuft oben zusammen */
+            int d = x * x + (y + 6) * (y + 6);
+            if (y > unten) continue;
+            if (abs(x) >= b - 1 || y == unten) c = F_LINIE;
+            else if (y > 24 + ((x * 7 + 64 * 7) % 13)) c = st == 0 ? F_HAAR : F_SATURN1;   /* helle Spitzen, jede Straehne anders */
+            else if (st == 0 && y > -38) c = F_HAAR2;
+            else if (y < -10 && d > 30 * 30 && d < 35 * 35 && x < 6 && x > -34) c = F_SATURN1;   /* Glanzbogen */
             px(cx + x, cy + y, c);
         }
     }
@@ -354,27 +359,43 @@ static void merle_nah(int cx, int cy, int bx, int by, int mund, int lid, int fra
             long d = (long)x * x * 36 * 36 + (long)y * y * 31 * 31;
             int yy = cy + 4 + y, xx = cx + x;
             if ((unsigned)yy >= H || (unsigned)xx >= W) continue;
-            if (d < (long)30 * 30 * 36 * 36 && d > (long)22 * 22 * 36 * 36 && fb[yy * W + xx] == F_HAUT && (x + y) % 2 == 0) fb[yy * W + xx] = F_HAUT2;
+            if (d < (long)30 * 30 * 36 * 36 && d > (long)27 * 27 * 36 * 36 && fb[yy * W + xx] == F_HAUT && y > -20) fb[yy * W + xx] = F_HAUT2;
         }
     /* Haare vorn ueber den Schultern */
     if (helm) memcpy(mn_rette, fb, sizeof mn_rette);
     for (i = 0; i < 2; i++) {
         int s = i ? 1 : -1;
-        for (y = 0; y < 52; y++) {
-            int x0 = 27 + y / 7, x1 = 40 + y / 4 + (y > 44 ? (y - 44) : 0);
-            if (y > 46 && ((y + i * 3) % 4) == 0) continue;
-            for (x = x0; x <= x1; x++) px(cx + s * x, cy + 8 + y, x == x0 || x == x1 ? F_LINIE : y > 28 + (x % 3) * 3 ? F_SATURN1 : (x + y / 3) % 6 == 0 ? F_HAAR2 : F_HAAR);
+        for (y = 0; y < 54; y++) {
+            int x0 = 27 + y / 7, x1 = 40 + y / 4;
+            for (x = x0; x <= x1; x++) {
+                /* gleiche Straehnen und Farben wie das Haar dahinter -> keine Naht */
+                int X = s * x, Y = y + 8, b = 42 + (Y > 26 ? (Y - 26) / 4 : 0);
+                int unten = 54 + abs(((X + 64) % 10) - 5), st = (X * 44 / (b + 2) + 64) % 8, c;
+                if (Y > unten) continue;
+                if (Y == unten || abs(X) >= b - 1) c = F_LINIE;
+                else if (x == x0) {
+                    int n = fb[(cy + Y) * W + cx + s * (x0 - 1)];
+                    c = (n == F_HAUT || n == F_HAUT2) ? F_LINIE : F_HAAR;          /* Linie nur zur Haut hin */
+                }
+                else if (Y > 24 + ((X * 7 + 64 * 7) % 13)) c = st == 0 ? F_HAAR : F_SATURN1;
+                else c = st == 0 ? F_HAAR2 : F_HAAR;
+                px(cx + X, cy + Y, c);
+            }
         }
     }
     if (helm) mn_helm_schnitt(cx, cy + 10, 63);
-    /* Pony: schraeg, rechts im Bild laenger, einzelne Straehnen */
+    /* Pony: Scheitel links im Bild, faellt schraeg nach rechts bis zur Braue; schraege Straehnen, spitze Enden */
     for (x = -31; x <= 31; x++) {
-        int unten = cy - 30 + (x + 31) * (x + 31) * 22 / (62 * 62) + abs(((x + 40) % 8) - 4) / 2;
-        for (y = cy - 42; y < unten; y++) {
+        int unten = cy - 30 + (x + 31) * (x + 31) * 26 / (62 * 62) + (x + 31) * 4 / 62 + abs(((x + 40) % 7) - 3) * (x + 31) / 40;
+        for (y = cy - 44; y < unten; y++) {
             int c = fb[y * W + cx + x];
-            if (c == F_HAUT || c == F_HAUT2 || c == F_LINIE) px(cx + x, y, (x * 3 + y) % 11 == 0 ? F_HAAR2 : (x > -20 && x < -12 && y < cy - 30) ? F_SATURN1 : F_HAAR);
+            if (c == F_HAUT || c == F_HAUT2 || c == F_LINIE) {
+                int st = (x - (y - cy) * 2 + 300) % 10;
+                px(cx + x, y, st == 0 ? F_HAAR2 : F_HAAR);
+            }
         }
-        px(cx + x, unten, F_HAAR2);
+        {   int c = fb[unten * W + cx + x];
+            if (c == F_HAUT || c == F_HAUT2) px(cx + x, unten, F_HAAR2); }       /* Kante nur auf der Stirn */
     }
     px(cx - 17, cy - 17, F_HAAR2);                         /* kleines Muttermal auf der Stirn */
     /* Augenbrauen: fein, hellbraun */
@@ -966,7 +987,6 @@ static void o_bild(void)
     case T_STEUER: {    /* "ich halt mich gut am Steuer": beide Haende fest am Steuerknueppel */
         int wack = (int)(sinf(t * 9.0f) * 3);
         o_innen();
-        leuchten(40 + (int)(a * 240), 40, 50, L_KALT, 1);
         merle_nah(160, 64, 0, -1, m, 0, 0, 0);
         rechteck(0, 146, W, 30, F_GRAU2);
         for (i = 0; i < 8; i++) fkreis(30 + i * 38, 154, 3, (tick_nr / 10 + i) % 4 ? F_GELB : F_ROT);

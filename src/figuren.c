@@ -299,6 +299,17 @@ static void knopf_zeichnen(int cx, int gy, int mund, int redet, int jubel)
 
 /* ---------- Kosmo, der kleine Raumfahrer ---------- */
 static int kosmo_schritt = -1, kosmo_dir = 0;     /* Laufen: Schrittphase, -1 = steht */
+/* Kosmos Arm: runder Anzugaermel mit Volumen und oranger Faeustling mit Daumen */
+static void kosmo_arm(int x0, int y0, int x1, int y1, int k)
+{
+    int r = k < 2 ? 1 : k + k / 2, n = abs(x1 - x0) + abs(y1 - y0) + 1, i, d;
+    for (d = 0; d < 2; d++)
+        for (i = 0; i <= n; i++) fkreis(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, d ? r : r + 1, d ? F_ANZUG : F_LINIE);
+    if (k >= 2) for (i = n / 2; i <= n; i++) px(x0 + (x1 - x0) * i / n + r / 2, y0 + (y1 - y0) * i / n + r / 2, F_SCHNEE3);
+    fkreis(x1, y1, 2 * k + 1, F_LINIE); fkreis(x1, y1, 2 * k, F_ORANGE);
+    fkreis(x1 + (x1 > x0 ? -2 : 2) * k, y1 - k, k, F_LINIE); if (k > 1) fkreis(x1 + (x1 > x0 ? -2 : 2) * k, y1 - k, k - 1, F_ORANGE);   /* Daumen */
+    if (k >= 2) { px(x1 - k / 2, y1 - k, F_GELB); px(x1 - k / 2 + 1, y1 - k, F_GELB); }
+}
 static void kosmo_zeichnen(int cx, int gy, int s, int mund, int redet, int winkt)
 {
     /* s: 1 = normal (ca. 46 Pixel hoch), 2 = gross */
@@ -328,17 +339,14 @@ static void kosmo_zeichnen(int cx, int gy, int s, int mund, int redet, int winkt
     rechteck(cx - 9 * k, by - 4 * k, 18 * k, 2 * k, F_ORANGE);
     rechteck(cx - 3 * k, by - 11 * k, 6 * k, 5 * k, F_ANZUG2);
     px(cx - 2 * k, by - 10 * k, F_ROT); px(cx + k, by - 10 * k, F_HELLGRUEN);
+    ellipse_licht(cx, by - 6 * k, 10 * k, 9 * k);
     /* Arme */
     {
         float w = winkt ? -0.8f + sinf(t * 0.25f) * 0.5f : 2.4f + (redet ? sinf(t * 0.15f) * 0.3f : 0);
         int ax = cx + 9 * k + (int)(cosf(w) * 10 * k), ay = by - 10 * k + (int)(sinf(w) * 10 * k);
-        dlinie(cx - 9 * k, by - 10 * k, cx - 14 * k, by - 2 * k, F_LINIE);
-        dlinie(cx - 9 * k, by - 9 * k, cx - 13 * k, by - 2 * k, F_ANZUG);
-        dlinie(cx + 9 * k, by - 10 * k, ax, ay, F_LINIE);
-        dlinie(cx + 8 * k, by - 9 * k, ax - 1, ay, F_ANZUG);
-        fkreis(cx - 14 * k, by - 2 * k, 2 * k, F_ORANGE); fkreis(ax, ay, 2 * k, F_ORANGE);
+        kosmo_arm(cx - 8 * k, by - 10 * k, cx - 14 * k, by - 2 * k, k);
+        kosmo_arm(cx + 8 * k, by - 10 * k, ax, ay, k);
     }
-    ellipse_licht(cx, by - 6 * k, 10 * k, 9 * k);
     /* Helm mit Gesicht */
     fkreis(cx, ky, r + 1, F_LINIE);
     fkreis(cx, ky, r, F_ANZUG);
@@ -352,7 +360,11 @@ static void kosmo_zeichnen(int cx, int gy, int s, int mund, int redet, int winkt
     if (k == 1) mund_zeichnen(cx, ky + 5, mund, 0);
     else mund_zeichnen(cx, ky + 10, mund, 1);
     /* Licht, Glas und Antenne */
-    tab_ellipse(cx, ky + k, r - 3 * k, r - 3 * k, L_KALT, 4);
+    if (k == 1) tab_ellipse(cx, ky + k, r - 3 * k, r - 3 * k, L_KALT, 4);
+    else {                  /* gross: kein Punktraster ueber dem Gesicht, nur ein sauberer Glanzbogen auf dem Glas */
+        int i;
+        for (i = 0; i < 9; i++) { float w = 3.5f + i * 0.09f; px(cx + (int)(cosf(w) * (r - 4 * k)), ky + k + (int)(sinf(w) * (r - 4 * k)), F_WEISS); px(cx + (int)(cosf(w) * (r - 4 * k - 1)), ky + k + (int)(sinf(w) * (r - 4 * k - 1)), F_WEISS); }
+    }
     px(cx - 6 * k, ky - 7 * k, F_WEISS); px(cx - 7 * k, ky - 6 * k, F_WEISS); px(cx - 8 * k, ky - 4 * k, F_WEISS);
     vlinie(cx + 6 * k, ky - r - 6 * k, ky - r + k, F_ANZUG2);
     fkreis(cx + 6 * k, ky - r - 6 * k, k + 1, (tick_nr / 20) & 1 ? F_ROT : F_GELB);
