@@ -387,7 +387,7 @@ static void himmel_band(int y0, int y1, int von, int bis)
 static void himmel_zeichnen(int bis) { himmel_band(0, H - 1, 0, bis); }
 
 /* ================= Spielzustand ================= */
-enum { Z_TITEL, Z_GESCHICHTE, Z_KARTE, Z_ETAPPE, Z_GESCHAFFT, Z_SCHADE, Z_PAUSE, Z_STATION, Z_ENDE, Z_NAME, Z_BESTE, Z_MALEN, Z_OUTRO, Z_SCHATZ };
+enum { Z_TITEL, Z_GESCHICHTE, Z_KARTE, Z_ETAPPE, Z_GESCHAFFT, Z_SCHADE, Z_PAUSE, Z_STATION, Z_ENDE, Z_NAME, Z_BESTE, Z_MALEN, Z_OUTRO, Z_SCHATZ, Z_VORSPANN };
 enum { E_BALLON, E_WOLKEN, E_RAKETE, E_WELTALL, E_SATURN, E_LANDUNG, E_MOND, ETAPPEN };
 /* Rätselstationen */
 enum { R_RECHNEN, R_WORT, R_PUZZLE, R_STERNBILD, R_LESEN, R_SCHATTEN, R_MALEN, R_ANZAHL };
@@ -524,6 +524,7 @@ static void ablauf_weiter(void)
 #include "malen.c"
 #include "beste.c"
 #include "outro.c"
+#include "vorspann.c"
 
 /* ================= Titel ================= */
 #define MENUE_N 6
@@ -548,9 +549,8 @@ void spiel_init(void)
     sterne_init();
     laden();
     beste_laden();
-    wechsel(Z_TITEL);
     menue_wahl = 0;
-    musik_wahl(0);
+    vorspann_start();                   /* erst der kleine Film, dann das Titelbild */
 }
 
 static void titel_tick(const Eingabe *e)
@@ -770,7 +770,7 @@ int spiel_tick(const Eingabe *ein)
         case Z_KARTE: if (ztimer > 150) e.ok = (ztimer / 10) & 1; break;
         case Z_ETAPPE: etappe_auto(&e); break;
         case Z_STATION: case Z_MALEN: station_auto(&e); break;
-        case Z_OUTRO: break;                                  /* Autopilot schaut das Video ganz */
+        case Z_OUTRO: case Z_VORSPANN: break;                                  /* Autopilot schaut das Video ganz */
         default: if (ztimer > 150) e.ok = (ztimer / 10) & 1; break;
         }
     }
@@ -833,6 +833,9 @@ int spiel_tick(const Eingabe *ein)
     case Z_SCHATZ:
         if (schatz_tick(&e)) ablauf_weiter();
         break;
+    case Z_VORSPANN:
+        if (vorspann_tick(gedrueckt(e.ok, alt.ok) || gedrueckt(e.zurueck, alt.zurueck) || klick)) { wechsel(Z_TITEL); menue_wahl = 0; }
+        break;
     case Z_NAME:
         if (name_tick(&e, gedrueckt(e.ok, alt.ok))) { beste_eintragen(name_ein, sterne, stufe); erreicht = 0; speichern(); wechsel(Z_BESTE); }
         break;
@@ -866,6 +869,7 @@ void spiel_zeichnen(void)
     case Z_ENDE: ende_zeichnen(); break;
     case Z_OUTRO: outro_zeichnen(); break;
     case Z_SCHATZ: schatz_zeichnen(); break;
+    case Z_VORSPANN: vorspann_zeichnen(); break;
     case Z_NAME: name_zeichnen(); break;
     case Z_BESTE: beste_zeichnen(); break;
     default: break;
@@ -900,6 +904,7 @@ void spiel_debug_start(int n)
     else if (n == 25) { etappe = 6; ablauf_setzen(A_SCHLUSS); }
     else if (n == 30) { sterne = 123; ende_zeigen(); }
     else if (n == 31) { sterne = 123; outro_start(); }
+    else if (n == 33) vorspann_start();
     else if (n == 32) { etappe = 6; sterne = 123; ablauf_setzen(A_SCHATZ); }
 }
 

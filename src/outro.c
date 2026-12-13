@@ -507,11 +507,17 @@ static void merle_profil(int cx, int cy, int mund, int lid, int helm)
     /* Jacke / Anzug: Schulter */
     if (merle_jacke) o_jacke(cx - 6, cy + 44, 40, 56);
     else { oval(cx - 6, cy + 74, 44, 32, F_LINIE, F_ANZUG); ellipse_licht(cx - 6, cy + 74, 44, 32); }
-    rechteck(cx - 4, cy + 26, 15, 20, F_HAUT2); vlinie(cx + 11, cy + 30, cy + 45, F_LINIE);
-    /* Gesicht nach Umriss */
-    for (y = -30; y <= 36; y++) {
-        int fx = merle_profil_x(y), bx = y > 20 ? -6 + (y - 20) / 2 : -14;
-        for (x = bx; x <= fx; x++) px(cx + x, cy + y, x >= fx - 1 ? F_LINIE : F_HAUT);
+    /* Hals: schmal, im Schatten unter dem Kiefer */
+    rechteck(cx - 18, cy + 18, 27, 30, F_HAUT2);           /* links verschwindet er unter den Haaren */
+    for (y = 26; y <= 47; y++) px(cx + 9, cy + y, F_LINIE);
+    /* Gesicht nach Umriss, unten begrenzt von der Kieferlinie (Kinn -> Ohr) */
+    for (y = -30; y <= 32; y++) {
+        int fx = merle_profil_x(y), bx = -14;
+        for (x = bx; x <= fx; x++) {
+            int jy = x < -8 ? 18 : 18 + (x + 8) * 13 / 22;
+            if (y > jy) continue;
+            px(cx + x, cy + y, x >= fx - 1 || (y == jy && x > -6) ? F_LINIE : F_HAUT);
+        }
     }
     /* Haare: Kappe, Pony, langer Schopf hinten; Spitzen heller */
     if (helm) memcpy(mn_rette, fb, sizeof mn_rette);
