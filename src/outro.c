@@ -220,6 +220,77 @@ static void o_innen(void)
     tab_ellipse(110, 40, 40, 20, L_KALT, 3);
 }
 
+/* ---------- Arme und Handschuhe mit Volumen (keine Striche) ---------- */
+/* Teile werden in zwei Durchgaengen gemalt: erst alle Umrisse, dann alle Fuellungen -> saubere, runde Formen */
+typedef struct { short x0, y0, x1, y1, r, c; } Kapsel;
+static Kapsel kp[24];
+static int kpn;
+static void kp_neu(int x0, int y0, int x1, int y1, int r, int c)
+{
+    if (kpn < 24) { Kapsel k; k.x0 = (short)x0; k.y0 = (short)y0; k.x1 = (short)x1; k.y1 = (short)y1; k.r = (short)r; k.c = (short)c; kp[kpn++] = k; }
+}
+static void kp_strich(const Kapsel *k, int r, int c)
+{
+    int dx = k->x1 - k->x0, dy = k->y1 - k->y0, n = (abs(dx) > abs(dy) ? abs(dx) : abs(dy)) + 1, i;
+    for (i = 0; i <= n; i++) fkreis(k->x0 + dx * i / n, k->y0 + dy * i / n, r, c);
+}
+static void kp_malen(void)
+{
+    int i;
+    for (i = 0; i < kpn; i++) kp_strich(&kp[i], kp[i].r + 1, F_LINIE);
+    for (i = 0; i < kpn; i++) {
+        kp_strich(&kp[i], kp[i].r, kp[i].c);
+        if (kp[i].r >= 4 && (kp[i].c == F_ANZUG || kp[i].c == F_WEISS)) {     /* Schattenseite rechts unten, Glanz links oben */
+            Kapsel k = kp[i];
+            int o = k.r / 2;
+            k.x0 += o; k.x1 += o; k.y0 += o; k.y1 += o;
+            kp_strich(&k, k.r / 2, F_SCHNEE3);
+            k = kp[i]; k.x0 -= 1; k.x1 -= 1; k.y0 -= 1; k.y1 -= 1;
+            kp_strich(&k, k.r / 2, kp[i].c);
+        }
+    }
+    kpn = 0;
+}
+/* Arm: Schulter -> Ellbogen -> Handgelenk (Anzugaermel) */
+static void kp_arm(int sx, int sy, int ex, int ey, int hx, int hy)
+{
+    kp_neu(sx, sy, ex, ey, 8, F_ANZUG);
+    kp_neu(ex, ey, hx, hy, 7, F_ANZUG);
+}
+/* blaues Buendchen am Handgelenk */
+static void kp_buendchen(int ex, int ey, int hx, int hy)
+{
+    int dx = hx - ex, dy = hy - ey, l = (int)sqrtf((float)(dx * dx + dy * dy)) + 1;
+    kp_neu(hx - dx * 4 / l, hy - dy * 4 / l, hx, hy, 7, F_BLAU);
+}
+/* offene Hand, Finger zeigen in Richtung w (Bogenmass, 0 = nach oben), daumen = -1 links / +1 rechts */
+static void kp_hand_offen(int hx, int hy, float w, int daumen)
+{
+    float ux = sinf(w), uy = -cosf(w), vx = -uy, vy = ux;   /* u = Fingerrichtung, v = quer */
+    static const signed char LANG[4] = {6, 8, 8, 6};
+    int i;
+    kp_neu(hx, hy, hx + (int)(ux * 3), hy + (int)(uy * 3), 7, F_WEISS);           /* Handteller */
+    for (i = 0; i < 4; i++) {
+        float q = (i - 1.5f) * 3.6f;
+        int bx = hx + (int)(ux * 7 + vx * q), by = hy + (int)(uy * 7 + vy * q);
+        kp_neu(bx, by, bx + (int)(ux * LANG[i] + vx * (i - 1.5f) * 1.2f), by + (int)(uy * LANG[i] + vy * (i - 1.5f) * 1.2f), 2, F_WEISS);
+    }
+    {   int tx = hx + (int)(vx * 6 * daumen + ux * 1), ty = hy + (int)(vy * 6 * daumen + uy * 1);
+        kp_neu(tx, ty, tx + (int)(vx * 5 * daumen + ux * 4), ty + (int)(vy * 5 * daumen + uy * 4), 2, F_WEISS); }
+}
+/* Faust (greift), optional mit ausgestrecktem Zeigefinger in Richtung w */
+static void kp_faust(int hx, int hy, float w, int zeigefinger)
+{
+    float ux = sinf(w), uy = -cosf(w), vx = -uy, vy = ux;
+    int i;
+    kp_neu(hx - (int)(vx * 3), hy - (int)(vy * 3), hx + (int)(vx * 3), hy + (int)(vy * 3), 7, F_WEISS);
+    for (i = 0; i < 4; i++) {                               /* Knoechel */
+        float q = (i - 1.5f) * 3.5f;
+        int bx = hx + (int)(ux * 6 + vx * q), by = hy + (int)(uy * 6 + vy * q);
+        if (zeigefinger && i == 0) kp_neu(bx, by, bx + (int)(ux * 12), by + (int)(uy * 12), 2, F_WEISS);
+        else kp_neu(bx, by, bx, by, 3, F_WEISS);
+    }
+}
 static int merle_jacke = 0;         /* Merle traegt auf der ganzen Reise den Raumanzug (die Leo-Jacke bleibt zu Hause) */
 /* Mit Helm muessen die Haare im Helm bleiben: alles ausserhalb der Glaskugel wird zurueckgesetzt */
 static unsigned char mn_rette[W * H];
@@ -359,19 +430,15 @@ static void merle_nah(int cx, int cy, int bx, int by, int mund, int lid, int fra
         }
     }
     switch (merle_haende) {
-    case 2:     /* Schulterzucken */
+    case 2:     /* Schulterzucken: Ellbogen angewinkelt, offene Haende nach aussen */
         for (i = 0; i < 2; i++) {
-            int sx = i ? 1 : -1, hx = cx + sx * 56, hy = cy + 26 - o_hopp(4), kf = merle_jacke ? F_HAUT : F_ANZUG;
-            {   /* dicker Aermel von der Schulter zur Hand */
-                int k, ax = cx + sx * 46, ay = cy + 80;
-                for (k = 0; k <= 16; k++) fkreis(ax + (hx - ax) * k / 16, ay + (hy + 14 - ay) * k / 16, 8, F_LINIE);
-                for (k = 0; k <= 16; k++) fkreis(ax + (hx - ax) * k / 16, ay + (hy + 14 - ay) * k / 16, 6, merle_jacke ? (k % 5 == 2 ? F_JACKEP : F_JACKE) : F_ANZUG);
-            }
-            for (x = -6; x <= 6; x += 6) oval(hx + x, hy - 2, 3, 6, F_LINIE, kf);
-            oval(hx - sx * 13, hy + 2, 3, 5, F_LINIE, kf);
-            oval(hx, hy + 6, 12, 7, F_LINIE, kf);
-            if (merle_jacke) oval(hx, hy + 16, 12, 5, F_LINIE, F_JACKE);
+            int sx = i ? 1 : -1, hh = o_hopp(4);
+            int ax = cx + sx * 46, ay = cy + 72, ex = cx + sx * 68, ey = cy + 68 - hh / 2, hx = cx + sx * 70, hy = cy + 40 - hh;
+            kp_arm(ax, ay, ex, ey, hx, hy + 9);
+            kp_buendchen(ex, ey, hx, hy + 9);
+            kp_hand_offen(hx, hy, sx * 0.35f, -sx);
         }
+        kp_malen();
         break;
     case 3:     /* Fernglas */
         for (i = 0; i < 2; i++) {
@@ -600,14 +667,14 @@ static void o_steuer(int cx, int cy, int wack)
     rechteck(k - 4, cy, 8, BALKEN_U - cy, F_LINIE); rechteck(k - 3, cy, 6, BALKEN_U - cy, F_GRAU);
     oval(k, cy - 2, 9, 12, F_LINIE, F_ROT); ellipse_licht(k, cy - 2, 9, 12);
     fkreis(k + 3, cy - 12, 3, F_GELB);
-    /* Arme von den Schultern zum Griff */
-    dlinie(cx - 46, cy - 4, k - 16, cy + 6, F_LINIE); dlinie(cx - 46, cy - 6, k - 16, cy + 4, F_ANZUG); dlinie(cx - 47, cy - 2, k - 17, cy + 8, F_ANZUG);
-    dlinie(cx + 46, cy - 4, k + 16, cy + 6, F_LINIE); dlinie(cx + 46, cy - 6, k + 16, cy + 4, F_ANZUG); dlinie(cx + 47, cy - 2, k + 17, cy + 8, F_ANZUG);
-    /* zwei Handschuhe umschliessen den Griff, Finger sichtbar */
-    oval(k - 8, cy + 4, 10, 9, F_LINIE, F_ANZUG); oval(k + 8, cy + 4, 10, 9, F_LINIE, F_ANZUG);
-    linie(k - 12, cy + 1, k - 2, cy + 1, F_SCHNEE3); linie(k - 12, cy + 5, k - 2, cy + 5, F_SCHNEE3); linie(k - 12, cy + 9, k - 2, cy + 9, F_SCHNEE3);
-    linie(k + 2, cy + 1, k + 12, cy + 1, F_SCHNEE3); linie(k + 2, cy + 5, k + 12, cy + 5, F_SCHNEE3); linie(k + 2, cy + 9, k + 12, cy + 9, F_SCHNEE3);
-    ellipse_licht(k - 8, cy + 4, 10, 9); ellipse_licht(k + 8, cy + 4, 10, 9);
+    /* Arme von den Schultern nach vorn zum Griff, zwei Faeuste umschliessen ihn */
+    kp_arm(cx - 52, cy + 14, cx - 38, cy + 12, k - 13, cy + 4);
+    kp_arm(cx + 52, cy + 14, cx + 38, cy + 12, k + 13, cy + 4);
+    kp_buendchen(cx - 38, cy + 12, k - 13, cy + 4);
+    kp_buendchen(cx + 38, cy + 12, k + 13, cy + 4);
+    kp_faust(k - 6, cy + 2, 1.57f, 0);
+    kp_faust(k + 6, cy + 2, -1.57f, 0);
+    kp_malen();
 }
 static void o_countdown(int x, int y, int gross)
 {
@@ -669,16 +736,13 @@ static void o_bild(void)
         fkreis(160, 120, 34, F_LINIE); fkreis(160, 120, 31, F_GRAU); fkreis(160, 120 + druck * 3, 24, F_ROT); kugel_licht(160, 120 + druck * 3, 24, 0);
         text_mitte(114 + druck * 3, "START", F_WEISS, 1);
         if (druck) { leuchten(160, 120, 60, L_WARM, 2); for (i = 0; i < 8; i++) { float w = i * 0.785f; linie(160 + (int)(cosf(w) * 40), 120 + (int)(sinf(w) * 40), 160 + (int)(cosf(w) * 52), 120 + (int)(sinf(w) * 52), F_GELB); } }
-        {   /* Arm im Raumanzug kommt von oben, Zeigefinger drueckt den Knopf */
-            int hx = 160, hy = (druck ? 96 : 96 - (int)((21000 - o_ms) / 25)), k;
+        {   /* Arm im Raumanzug kommt von oben rechts, Zeigefinger drueckt den Knopf */
+            int hx = 168, hy = (druck ? 84 : 84 - (int)((21000 - o_ms) / 25));
             if (hy < 30) hy = 30;
-            for (k = -12; k <= 12; k++) vlinie(hx + 16 + k, BALKEN, hy - 20, abs(k) == 12 ? F_LINIE : F_ANZUG);   /* Aermel */
-            rechteck(hx + 3, hy - 24, 26, 6, F_GRAU); rahmen(hx + 3, hy - 24, 26, 6, F_LINIE);                     /* Manschette */
-            oval(hx + 16, hy - 6, 15, 14, F_LINIE, F_ANZUG);                                                      /* Faust */
-            for (k = 0; k < 3; k++) linie(hx + 20, hy - 12 + k * 5, hx + 29, hy - 12 + k * 5, F_SCHNEE3);
-            rechteck(hx - 3, hy - 8, 9, 22, F_LINIE); rechteck(hx - 2, hy - 7, 7, 21, F_ANZUG);                   /* Zeigefinger */
-            oval(hx + 1, hy + 13, 4, 3, F_LINIE, F_ANZUG);
-            ellipse_licht(hx + 12, hy - 4, 18, 18);
+            kp_arm(250, BALKEN - 20, 216, hy - 30, hx + 8, hy - 12);
+            kp_buendchen(216, hy - 30, hx + 8, hy - 12);
+            kp_faust(hx + 2, hy - 4, 3.5f, 1);
+            kp_malen();
         }
         o_countdown(28, 60, 4);
         break;
@@ -1176,7 +1240,14 @@ static void o_bild(void)
     case T_GUTE_NACHT:  /* "Gute Nacht, du Erde": Merle winkt aus dem Fenster */
         o_innen();
         merle_nah(150, 86, 3, 2, m, a > 0.75f ? 1 : 0, 0, 0);
-        o_hand(204, 100, t * 6.0f);
+        {   /* winkt: Arm von der Schulter hoch, Hand neben dem Gesicht */
+            float w = sinf(t * 6.0f) * 0.35f;
+            int hx = 208 + (int)(w * 12), hy = 96;
+            kp_arm(186, 162, 214, 142, hx, hy + 14);
+            kp_buendchen(214, 142, hx, hy + 14);
+            kp_hand_offen(hx, hy, w, -1);
+            kp_malen();
+        }
         o_fenster(160, 94, 70);
         o_glas(160, 94, 70);
         break;
