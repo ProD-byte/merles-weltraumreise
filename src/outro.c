@@ -1378,5 +1378,5 @@ static void outro_zeichnen(void)
             text_mitte(BALKEN_U + 1, OUTRO_ZEILE[i].a, F_SCHNEE2, 1);
             text_mitte(BALKEN_U + 17, OUTRO_ZEILE[i].b, F_SCHNEE2, 1);
         }
-    if (o_ms < 6000) text(W - 152, 4, "Esc = überspringen", F_GRAU, 1);
+    if (o_ms < 6000) text(W - 176, 4, "Enter = überspringen", F_GRAU, 1);
 }

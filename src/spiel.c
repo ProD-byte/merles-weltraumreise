@@ -387,7 +387,7 @@ static void himmel_band(int y0, int y1, int von, int bis)
 static void himmel_zeichnen(int bis) { himmel_band(0, H - 1, 0, bis); }
 
 /* ================= Spielzustand ================= */
-enum { Z_TITEL, Z_GESCHICHTE, Z_KARTE, Z_ETAPPE, Z_GESCHAFFT, Z_SCHADE, Z_PAUSE, Z_STATION, Z_ENDE, Z_NAME, Z_BESTE, Z_MALEN, Z_OUTRO };
+enum { Z_TITEL, Z_GESCHICHTE, Z_KARTE, Z_ETAPPE, Z_GESCHAFFT, Z_SCHADE, Z_PAUSE, Z_STATION, Z_ENDE, Z_NAME, Z_BESTE, Z_MALEN, Z_OUTRO, Z_SCHATZ };
 enum { E_BALLON, E_WOLKEN, E_RAKETE, E_WELTALL, E_SATURN, E_LANDUNG, E_MOND, ETAPPEN };
 /* Rätselstationen */
 enum { R_RECHNEN, R_WORT, R_PUZZLE, R_STERNBILD, R_LESEN, R_SCHATTEN, R_MALEN, R_ANZAHL };
@@ -462,13 +462,14 @@ static void mauszeiger(void);
 /* ================= Ablauf der Reise =================
    Maerchen -> Anfang -> [Karte -> Szene -> Etappe -> Station] x 7 ...
    nach Etappe 7: Hoehle -> Rueckgabe -> Party -> Malen -> Schluss -> Ende */
-enum { A_MAERCHEN, A_ANFANG, A_KARTE, A_SZENE, A_ETAPPE, A_STATION, A_HOEHLE, A_RUECKGABE, A_PARTY, A_MALEN, A_SCHLUSS, A_ENDE };
+enum { A_MAERCHEN, A_ANFANG, A_KARTE, A_SZENE, A_ETAPPE, A_STATION, A_HOEHLE, A_RUECKGABE, A_PARTY, A_MALEN, A_SCHATZ, A_SCHLUSS, A_ENDE };
 static int ablauf;
 static const int SZENE_VOR[ETAPPEN] = {SZ_BALLON, SZ_WOLKEN, SZ_RAKETE, SZ_WELTALL, SZ_SATURN, SZ_LANDUNG, SZ_MOND};
 static const int STATION_NACH[ETAPPEN] = {R_RECHNEN, R_WORT, R_PUZZLE, R_STERNBILD, R_LESEN, R_SCHATTEN, -1};
 static const char *const ETAPPEN_NAME[ETAPPEN] = {"Über das Dorf", "Hoch in die Wolken", "Raketenstart", "Im Weltall", "Beim Saturn", "Mondlandung", "Auf dem Mond"};
 
 static void outro_start(void);
+static void schatz_start(void);
 static void ablauf_setzen(int a)
 {
     ablauf = a;
@@ -483,6 +484,7 @@ static void ablauf_setzen(int a)
     case A_RUECKGABE: geschichte_start(SZ_RUECKGABE); break;
     case A_PARTY: geschichte_start(SZ_PARTY); break;
     case A_MALEN: station_start(R_MALEN); break;
+    case A_SCHATZ: schatz_start(); break;
     case A_SCHLUSS: geschichte_start(SZ_SCHLUSS); break;
     default:
         outro_start();
@@ -647,6 +649,108 @@ static void mauszeiger(void)
             if (pfeil[j][i] != '.') px(maus_x + i, maus_y + j, pfeil[j][i] == 'k' ? F_LINIE : F_WEISS);
 }
 
+/* ================= Schatzsuche auf dem Mond: drei Truhen ================= */
+/* Inhalte: 0 Stueck vom Saturnring (Hauptgewinn), 1 Sternenberg, 2 Kuschel-Luno, 3 Kosmos Lieblingsmoehre */
+static int truhe_wahl, truhe_offen, truhe_inhalt[3];
+static const int TRUHE_BONUS[4] = {100, 50, 30, 20};
+#define TRUHE_X(i) (84 + (i) * 86)
+#define TRUHE_Y 118
+static void schatz_start(void)
+{
+    int i, haupt = zuf(3), j = 1 + zuf(3);
+    teilchen_weg();
+    wechsel(Z_SCHATZ); truhe_wahl = 1; truhe_offen = -1;
+    for (i = 0; i < 3; i++) if (i == haupt) truhe_inhalt[i] = 0; else { truhe_inhalt[i] = j; j = j % 3 + 1; }
+}
+static void schatz_oeffnen(void)
+{
+    truhe_offen = truhe_wahl; ztimer = 0; ton(T_TRUHE);
+    glitzer(TRUHE_X(truhe_wahl), TRUHE_Y + 10, 30);
+}
+/* 1 = fertig */
+static int schatz_tick(const Eingabe *e)
+{
+    int i;
+    if (truhe_offen < 0) {
+        if (gedrueckt(e->links, alt.links) && truhe_wahl > 0) { truhe_wahl--; ton(T_KLICK); }
+        if (gedrueckt(e->rechts, alt.rechts) && truhe_wahl < 2) { truhe_wahl++; ton(T_KLICK); }
+        for (i = 0; i < 3; i++)
+            if (maus_sicht && maus_in(TRUHE_X(i) - 36, TRUHE_Y - 10, 72, 56)) { if (truhe_wahl != i) truhe_wahl = i; if (klick && ztimer > 20) schatz_oeffnen(); }
+        if ((gedrueckt(e->ok, alt.ok) || gedrueckt(e->hoch, alt.hoch)) && ztimer > 20 && truhe_offen < 0) schatz_oeffnen();
+    } else {
+        if (ztimer < 60 && ztimer % 6 == 0) glitzer(TRUHE_X(truhe_offen), TRUHE_Y + 4, 4);
+        if (ztimer == 90) { sterne += TRUHE_BONUS[truhe_inhalt[truhe_offen]]; konfetti(60); ton(T_STERN); }
+        if (ztimer > 150 && (gedrueckt(e->ok, alt.ok) || klick)) { ton(T_OK); return 1; }
+    }
+    return 0;
+}
+/* was in der Truhe liegt; hub = wie weit es herausschwebt */
+static void schatz_inhalt(int art, int cx, int cy)
+{
+    int i;
+    switch (art) {
+    case 0: {   /* ein Stueck vom Saturnring: goldener Bogen, funkelt */
+        for (i = -22; i <= 22; i++) {
+            int y = cy - (int)(sqrtf((float)(26 * 26 - i * i)) * 0.45f);
+            fkreis(cx + i, y, 4, F_LINIE);
+        }
+        for (i = -21; i <= 21; i++) {
+            int y = cy - (int)(sqrtf((float)(26 * 26 - i * i)) * 0.45f);
+            fkreis(cx + i, y, 3, (i + 40) % 10 < 5 ? F_GOLD : F_GELB);
+            px(cx + i, y - 2, F_WEISS);
+        }
+        if ((tick_nr / 6) % 4 == 0) glitzer(cx - 10 + zuf(20), cy - 12, 1);
+        break;
+    }
+    case 1:     /* Sternenberg */
+        bild_gross(&D_STERN, cx - 22, cy - 12, 2); bild_gross(&D_STERN, cx + 4, cy - 14, 2); bild_gross(&D_STERN, cx - 9, cy - 30, 2);
+        break;
+    case 2:     /* Kuschel-Luno */
+        luno_zeichnen(cx, cy + 8, 1, 0, 0, 1);
+        break;
+    default:    /* Kosmos Lieblingsmoehre */
+        moehre_zeichnen(cx, cy - 4);
+        break;
+    }
+}
+static void schatz_zeichnen(void)
+{
+    static const char *const NAMEN[4] = {"Ein Stück vom Saturnring!", "Ein Sternenberg!", "Ein Kuschel-Luno!", "Kosmos Lieblingsmöhre!"};
+    char s[48];
+    int i;
+    weltraum_hg(tick_nr * 0.05f);
+    globus(272, 40, 18, tick_nr / 3000.0f, 0);
+    boden3d(0, 100, H, 128.0f, 0.0f);
+    text_mitte(8, "Mond-Schatz!", F_GELB, 2);
+    if (truhe_offen < 0) text_mitte(36, "Welche Truhe nimmst du?", F_WEISS, 1);
+    for (i = 0; i < 3; i++) {
+        int x = TRUHE_X(i), auf = truhe_offen >= 0 && (i == truhe_offen || ztimer > 200);
+        schatten_weich(x, TRUHE_Y + 46, 34, 4);
+        if (auf) {
+            int hub = i == truhe_offen ? (ztimer < 40 ? ztimer / 2 : 20) : 10;
+            bild_gross(&D_TRUHE_AUF, x - 36, TRUHE_Y, 3);
+            schatz_inhalt(truhe_inhalt[i], x, TRUHE_Y - hub + 4);
+            if (i == truhe_offen) leuchten(x, TRUHE_Y + 4, 40, L_WARM, 1);
+        } else {
+            int wack = truhe_offen < 0 && i == truhe_wahl ? (int)(sinf(tick_nr * 0.3f) * 1.5f) : 0;
+            bild_gross(&D_TRUHE, x - 36 + wack, TRUHE_Y, 3);
+        }
+        if (truhe_offen < 0 && i == truhe_wahl) {
+            int hy = TRUHE_Y - 26 + (int)(3 * sinf(tick_nr * 0.2f));
+            text(x - 6, hy, "\x19", F_GELB, 2);
+        }
+    }
+    merle_astronaut(10, 186, truhe_offen >= 0 && ztimer > 90 ? ((tick_nr / 12) & 1 ? 2 : 4) : 4, 0);
+    if (truhe_offen >= 0 && ztimer > 50) {
+        text_mitte(36, NAMEN[truhe_inhalt[truhe_offen]], F_WEISS, 1);
+        sprintf(s, "+%d Sterne", TRUHE_BONUS[truhe_inhalt[truhe_offen]]);
+        text_mitte(52, s, F_GELB, 1);
+    }
+    if (truhe_offen < 0) text_mitte(188, "\x1b \x1a aussuchen   Enter = öffnen", F_WEISS, 1);
+    else if (ztimer > 150) text_mitte(188, "Enter = weiter", F_WEISS, 1);
+    teilchen_zeichnen();
+}
+
 /* ================= Haupttakt ================= */
 static void autopilot_titel(Eingabe *e)
 {
@@ -666,6 +770,7 @@ int spiel_tick(const Eingabe *ein)
         case Z_KARTE: if (ztimer > 150) e.ok = (ztimer / 10) & 1; break;
         case Z_ETAPPE: etappe_auto(&e); break;
         case Z_STATION: case Z_MALEN: station_auto(&e); break;
+        case Z_OUTRO: break;                                  /* Autopilot schaut das Video ganz */
         default: if (ztimer > 150) e.ok = (ztimer / 10) & 1; break;
         }
     }
@@ -723,7 +828,10 @@ int spiel_tick(const Eingabe *ein)
         }
         break;
     case Z_OUTRO:
-        if (outro_tick(&e, gedrueckt(e.zurueck, alt.zurueck))) ende_zeigen();
+        if (outro_tick(&e, gedrueckt(e.zurueck, alt.zurueck) || (gedrueckt(e.ok, alt.ok) && o_ms > 1500) || (klick && o_ms > 1500))) ende_zeigen();   /* Enter, Esc oder Klick: Video abbrechen */
+        break;
+    case Z_SCHATZ:
+        if (schatz_tick(&e)) ablauf_weiter();
         break;
     case Z_NAME:
         if (name_tick(&e, gedrueckt(e.ok, alt.ok))) { beste_eintragen(name_ein, sterne, stufe); erreicht = 0; speichern(); wechsel(Z_BESTE); }
@@ -757,6 +865,7 @@ void spiel_zeichnen(void)
     case Z_STATION: case Z_MALEN: station_zeichnen(); break;
     case Z_ENDE: ende_zeichnen(); break;
     case Z_OUTRO: outro_zeichnen(); break;
+    case Z_SCHATZ: schatz_zeichnen(); break;
     case Z_NAME: name_zeichnen(); break;
     case Z_BESTE: beste_zeichnen(); break;
     default: break;
@@ -791,6 +900,7 @@ void spiel_debug_start(int n)
     else if (n == 25) { etappe = 6; ablauf_setzen(A_SCHLUSS); }
     else if (n == 30) { sterne = 123; ende_zeigen(); }
     else if (n == 31) { sterne = 123; outro_start(); }
+    else if (n == 32) { etappe = 6; sterne = 123; ablauf_setzen(A_SCHATZ); }
 }
 
 /* ================= Bilder fuer die Dave-Box-Schachtel ================= */
