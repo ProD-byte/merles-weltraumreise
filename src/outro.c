@@ -217,10 +217,6 @@ static void o_innen(void)
     rechteck(0, 0, W, H, F_DUNKEL);
     for (x = 0; x < W; x += 40) vlinie(x, 0, H - 1, F_LINIE);
     linie(0, 52, W - 1, 52, F_LINIE);                                  /* Wandplatten */
-    for (x = 20; x < W; x += 40) {                                     /* kleine Kabinenlaempchen */
-        int an = ((x / 40) + (int)(o_ms / 700)) % 5 != 0;
-        fkreis(x, 38, 2, F_LINIE); px(x, 38, an ? (x / 40 % 3 == 0 ? F_HELLGRUEN : x / 40 % 3 == 1 ? F_GELB : P_BLAU + 6) : F_GRAU2);
-    }
 }
 
 /* ---------- Arme und Handschuhe mit Volumen (keine Striche) ---------- */
@@ -499,7 +495,7 @@ static void merle_profil(int cx, int cy, int mund, int lid, int helm)
     else { oval(cx - 6, cy + 74, 44, 32, F_LINIE, F_ANZUG); ellipse_licht(cx - 6, cy + 74, 44, 32); }
     rechteck(cx - 4, cy + 26, 15, 20, F_HAUT2); vlinie(cx + 11, cy + 30, cy + 45, F_LINIE);
     /* Gesicht nach Umriss */
-    for (y = -36; y <= 36; y++) {
+    for (y = -30; y <= 36; y++) {
         int fx = merle_profil_x(y), bx = y > 20 ? -6 + (y - 20) / 2 : -14;
         for (x = bx; x <= fx; x++) px(cx + x, cy + y, x >= fx - 1 ? F_LINIE : F_HAUT);
     }
@@ -511,9 +507,11 @@ static void merle_profil(int cx, int cy, int mund, int lid, int helm)
         int xe = y < -36 ? merle_profil_x(y) - 4 : y < -10 ? merle_profil_x(y) + 1 - (y > -16 ? y + 16 : 0) : y < 26 ? -10 : -10 - (y - 26) / 2;
         for (x = xb; x <= xe; x++) {
             int c = F_HAAR;
-            if (x == xb || (x == xe && y < -10) || y == -35) c = F_LINIE;
-            else if (y > 34 || (y > 24 && (int)BAYER(cx + x, cy + y) > (34 - y) * 2)) c = F_SATURN1;
-            else if ((x * 3 - y + 300) % 13 == 0 && (y + x + 300) % 3 != 0) c = F_HAAR2;
+            int spitze = 52 + abs(((x + 64) % 6) - 3) * 2;              /* Spitzen unten, mit Umriss */
+            if (y > spitze) continue;
+            if (x == xb || (x == xe && y < -10) || y == -35 || y == spitze) c = F_LINIE;
+            else if (y > 22 + ((x * 7 + 700) % 13)) c = ((x + 300) % 6 == 0) ? F_HAAR : F_SATURN1;     /* Spitzen straehnenweise heller */
+            else if ((x + 300) % 6 == 0) c = F_HAAR2;
             else { int d = x * x + (y + 4) * (y + 4); if (d > 22 * 22 && d < 26 * 26 && x < -4 && y < -10) c = F_SATURN1; }   /* Glanzbogen */
             px(cx + x, cy + y, c);
         }
