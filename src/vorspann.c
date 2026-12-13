@@ -158,7 +158,7 @@ static void vorspann_zeichnen(void)
     /* Kinobalken */
     rechteck(0, 0, W, BALKEN, F_SCHWARZ);
     rechteck(0, BALKEN_U, W, H - BALKEN_U, F_SCHWARZ);
-    text(W - 176, BALKEN_U + 22, "Enter = überspringen", F_GRAU, 1);
+    text_mitte(BALKEN_U + 12, "Enter = überspringen", F_GRAU, 1);      /* mitten im unteren Balken, weit weg vom Bildrand */
 }
 
 /* 1 = fertig (zum Titel) */

@@ -746,8 +746,8 @@ static void schatz_zeichnen(void)
         sprintf(s, "+%d Sterne", TRUHE_BONUS[truhe_inhalt[truhe_offen]]);
         text_mitte(52, s, F_GELB, 1);
     }
-    if (truhe_offen < 0) text_mitte(188, "\x1b \x1a aussuchen   Enter = öffnen", F_WEISS, 1);
-    else if (ztimer > 150) text_mitte(188, "Enter = weiter", F_WEISS, 1);
+    if (truhe_offen < 0) text_mitte(186, "\x1b \x1a aussuchen   Enter = öffnen", F_WEISS, 1);
+    else if (ztimer > 150) text_mitte(186, "Enter = weiter", F_WEISS, 1);
     teilchen_zeichnen();
 }
 
