@@ -296,18 +296,31 @@ static void knopf_zeichnen(int cx, int gy, int mund, int redet, int jubel)
 }
 
 /* ---------- Kosmo, der kleine Raumfahrer ---------- */
+static int kosmo_schritt = -1, kosmo_dir = 0;     /* Laufen: Schrittphase, -1 = steht */
 static void kosmo_zeichnen(int cx, int gy, int s, int mund, int redet, int winkt)
 {
     /* s: 1 = normal (ca. 46 Pixel hoch), 2 = gross */
     float t = (float)tick_nr;
     int hopp = (int)fabsf(sinf(t * 0.05f) * (redet ? 2 : 0.6f));
     int k = s, by = gy - 8 * k - hopp, ky = gy - 30 * k - hopp, r = 11 * k, blink = (tick_nr % 170) < 6;
-    /* Beine */
-    rechteck(cx - 7 * k, gy - 9 * k - hopp, 5 * k, 9 * k + hopp, F_LINIE);
-    rechteck(cx + 2 * k, gy - 9 * k - hopp, 5 * k, 9 * k + hopp, F_LINIE);
-    rechteck(cx - 6 * k, gy - 9 * k - hopp, 3 * k, 8 * k + hopp, F_ANZUG);
-    rechteck(cx + 3 * k, gy - 9 * k - hopp, 3 * k, 8 * k + hopp, F_ANZUG);
-    rechteck(cx - 8 * k, gy - 3 * k, 6 * k, 3 * k, F_ORANGE); rechteck(cx + 2 * k, gy - 3 * k, 6 * k, 3 * k, F_ORANGE);
+    /* Beine: stehen oder laufen (kosmo_schritt >= 0: Schrittphase) */
+    if (kosmo_schritt >= 0) {
+        int ph = kosmo_schritt & 3, i;
+        hopp = (ph & 1) ? k : 0;
+        by = gy - 8 * k - hopp; ky = gy - 30 * k - hopp;
+        for (i = 0; i < 2; i++) {
+            int vorn = (ph < 2) == i, hebt = (ph & 1) == 0 && vorn, lx = cx + (i ? 2 : -7) * k + (vorn ? 3 * k : -2 * k), fy = gy - (hebt ? 4 * k : 0);
+            rechteck(lx, gy - 9 * k - hopp, 5 * k, fy - (gy - 9 * k - hopp), F_LINIE);
+            rechteck(lx + k, gy - 9 * k - hopp, 3 * k, fy - (gy - 9 * k - hopp) - k, F_ANZUG);
+            rechteck(lx - k + (kosmo_dir ? 0 : k), fy - 3 * k, 6 * k, 3 * k, F_ORANGE);
+        }
+    } else {
+        rechteck(cx - 7 * k, gy - 9 * k - hopp, 5 * k, 9 * k + hopp, F_LINIE);
+        rechteck(cx + 2 * k, gy - 9 * k - hopp, 5 * k, 9 * k + hopp, F_LINIE);
+        rechteck(cx - 6 * k, gy - 9 * k - hopp, 3 * k, 8 * k + hopp, F_ANZUG);
+        rechteck(cx + 3 * k, gy - 9 * k - hopp, 3 * k, 8 * k + hopp, F_ANZUG);
+        rechteck(cx - 8 * k, gy - 3 * k, 6 * k, 3 * k, F_ORANGE); rechteck(cx + 2 * k, gy - 3 * k, 6 * k, 3 * k, F_ORANGE);
+    }
     /* Koerper */
     oval(cx, by - 6 * k, 10 * k, 9 * k, F_LINIE, F_ANZUG);
     rechteck(cx - 9 * k, by - 4 * k, 18 * k, 2 * k, F_ORANGE);

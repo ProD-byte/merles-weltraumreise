@@ -38,18 +38,27 @@ seg = json.load(open(os.path.join(W, "daten/lied/whisper.json"), encoding="utf8"
 seg = [s for s in seg if s["a"] < 260]
 assert len(seg) == len(TEXT), (len(seg), len(TEXT))
 z = []
+woerter = []
 def dos(t): return t.replace("…", "...").replace("„", '\\"').replace("“", '\\"')
 for s, (a, b) in zip(seg, TEXT):
     a, b = dos(a), dos(b)
     w = s["w"]
     start = s["a"]
     if len(w) > 1 and w[1][0] - w[0][0] > 1.5: start = w[1][0] - 1.0   # erstes Wort zu frueh erkannt
+    for i, ww in enumerate(w):
+        v = start if i == 0 else ww[0]
+        e = min(ww[1], w[i + 1][0]) if i + 1 < len(w) else ww[1]
+        if e - v > 1.6: e = v + 1.6
+        if e > v: woerter.append((int(v * 1000), int(e * 1000)))
     z.append((int(start * 1000), int(min(s["e"], w[-1][1] + 1.2) * 1000), a, b))
 with open(os.path.join(W, "src/gen_outro.h"), "w", encoding="utf8", newline="\n") as f:
     f.write("/* erzeugt von werkzeug/outro_text.py */\n")
     f.write("static const struct { long von, bis; const char *a, *b; } OUTRO_ZEILE[] = {\n")
     for v, bb, a, b in z: f.write(f'    {{{v}, {bb}, "{a}", "{b}"}},\n')
     f.write("};\n#define OUTRO_ZEILEN (int)(sizeof OUTRO_ZEILE / sizeof OUTRO_ZEILE[0])\n")
+    f.write("/* gesungene Woerter (fuer den Mund) */\nstatic const long OUTRO_WORT[][2] = {\n")
+    for i in range(0, len(woerter), 6): f.write("    " + " ".join(f"{{{v}, {e}}}," for v, e in woerter[i:i + 6]) + "\n")
+    f.write("};\n#define OUTRO_WOERTER (int)(sizeof OUTRO_WORT / sizeof OUTRO_WORT[0])\n")
 ziel = os.path.join(W, "daten/MUSIK11.RAW")
 subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", os.path.join(W, "daten/lied/outro.mp3"),
                 "-af", "loudnorm=I=-16:TP=-1.5", "-ac", "1", "-ar", "22222", "-f", "s8", ziel], check=True)

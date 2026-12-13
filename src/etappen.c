@@ -601,7 +601,11 @@ static void etappe_zeichnen(void)
         schatten_weich((int)(sx - kam), mond_y((int)sx) + 1, sy < 160 ? 6 : 9, 2);
         schatten_weich((int)(sx - kam) - 26, mond_y((int)sx - 26) + 1, 8, 2);
         if (!blink) merle_astronaut((int)(sx - kam) - 10, (int)sy, sy < 167 ? 2 : (jetzt.links || jetzt.rechts) ? (int)(t / 8) & 1 : 0, jetzt.links && !jetzt.rechts);
-        if (!blink) kosmo_zeichnen((int)(sx - kam) - 26, (int)sy, 1, 0, 0, 0);
+        if (!blink) {
+            kosmo_schritt = (jetzt.links || jetzt.rechts) && sy >= 167 ? (int)(t / 6) & 3 : -1;
+            kosmo_zeichnen((int)(sx - kam) - 26, (int)sy, 1, 0, 0, 0);
+            kosmo_schritt = -1;
+        }
         break;
     }
     teilchen_zeichnen();
