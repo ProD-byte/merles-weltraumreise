@@ -1,3 +1,4 @@
+#include <time.h>
 /* Merles Weltraumreise – PC-Vorschau (nur zum Entwickeln, MinGW).
    pcshot [-alle] [-start n] ordner tick1 tick2 ...  -> spielt mit Autopilot und speichert ordner/t<tick>.bmp
    pcshot -cover datei.bmp | -schachtel datei.bmp | -hoch datei.bmp
@@ -57,13 +58,16 @@ int main(int argc, char **argv)
     spiel_init();
     if (start >= 0) spiel_debug_start(start);
     for (t = 0; t <= maxt; t++) {
-        if (!spiel_tick(&e)) { printf("Ende bei %ld\n", t); break; }
+        {   clock_t c0 = clock(); int ok = spiel_tick(&e); long d = (long)(clock() - c0) * 1000 / CLOCKS_PER_SEC;
+            if (getenv("ZEIT") && d > (getenv("ZEIT")[0]-48)) printf("  langsamer Tick t=%ld %ld ms\n", t, d);
+            if (!ok) { printf("Ende bei %ld\n", t); break; } }
         if (spiel_zustand_nr != z || spiel_etappe_nr != s) {
             z = spiel_zustand_nr; s = spiel_etappe_nr;
             printf("t=%ld zustand=%d etappe=%d\n", t, z, s);
         }
         if (spiel_treffer != tr) { tr = spiel_treffer; printf("  Treffer t=%ld etappe=%d\n", t, spiel_etappe_nr); }
-        if (alle) spiel_zeichnen();
+        if (alle) { clock_t c0 = clock(); long d; spiel_zeichnen(); d = (long)(clock() - c0) * 1000 / CLOCKS_PER_SEC;
+            if (getenv("ZEIT") && d > (getenv("ZEIT")[0]-48)) printf("  langsames Bild t=%ld %ld ms\n", t, d); }
         for (i = 2; i < argc; i++)
             if (atol(argv[i]) == t) {
                 char n[256];

@@ -49,37 +49,66 @@ static void glob_bauen(void)
     r_per = 0;
     glob_da = 1;
 }
+/* Kugel-Tabelle fuer Radius 96: Laengengrad, Breitengrad, Helligkeit, Rand -- einmal gerechnet, dann nur nachgeschlagen */
+#define GK 96
+static short gk_u[2 * GK + 1][2 * GK + 1];
+static unsigned char gk_v[2 * GK + 1][2 * GK + 1], gk_f[2 * GK + 1][2 * GK + 1];
+static signed char gk_l[2 * GK + 1][2 * GK + 1];
+static int gk_da;
+static void gk_bauen(void)
+{
+    int x, y;
+    for (y = -GK; y <= GK; y++)
+        for (x = -GK; x <= GK; x++) {
+            float nx = (float)x / GK, ny = (float)y / GK, q = 1.0f - nx * nx - ny * ny, nz, l;
+            if (q < 0) { gk_f[y + GK][x + GK] = 0; continue; }
+            nz = sqrtf(q + 0.0001f);
+            l = -0.62f * nx - 0.45f * ny + 0.64f * nz;
+            gk_u[y + GK][x + GK] = (short)((int)(atan2f(nx, nz) * 40.74f) & 255);
+            gk_v[y + GK][x + GK] = (unsigned char)((asinf(ny > 1 ? 1 : ny < -1 ? -1 : ny) / 3.1416f + 0.5f) * 127);
+            gk_l[y + GK][x + GK] = (signed char)(l * 127);
+            gk_f[y + GK][x + GK] = (unsigned char)(1 + (nz < 0.22f) * 2 + (abs(y) > GK * 8 / 10) * 4);
+        }
+    gk_da = 1;
+}
 /* rot: Drehung (0..1 = einmal herum), gesicht 0..1 = lachendes Gesicht erscheint */
 static void globus(int cx, int cy, int r, float rot, float gesicht)
 {
-    int x, y, du = (int)(rot * 256);
+    int x, y, du = (int)(rot * 256) & 255, tx[2 * 200 + 7];
     if (!glob_da) glob_bauen();
+    if (!gk_da) gk_bauen();
     licht_pruefen();
+    if (r < 1) return;
+    if (r > 200) r = 200;
+    for (x = -r; x <= r; x++) tx[x + r] = x * GK / r + GK;
     for (y = -r - 3; y <= r + 3; y++) {
-        int yy = cy + y;
+        int yy = cy + y, ty;
         if (yy < 0 || yy >= H) continue;
+        ty = (y < -r ? -r : y > r ? r : y) * GK / r + GK;
         for (x = -r - 3; x <= r + 3; x++) {
-            int xx = cx + x, d2 = x * x + y * y;
+            int xx = cx + x, d2 = x * x + y * y, k, f, land, wolke, hell, u, c;
             if (xx < 0 || xx >= W) continue;
             if (d2 > r * r) {
-                int tt = (int)sqrtf((float)d2) - r;
-                if (tt < 3 && (int)BAYER(xx, yy) > tt * 5 + 2 && x - y < r / 2) px(xx, yy, tt < 2 ? P_BLAU + 5 : P_BLAU + 3);
+                if (d2 < (r + 3) * (r + 3) && x - y < r / 2) {
+                    int tt = d2 < (r + 1) * (r + 1) ? 0 : d2 < (r + 2) * (r + 2) ? 1 : 2;
+                    if ((int)BAYER(xx, yy) > tt * 5 + 2) fb[yy * W + xx] = (unsigned char)(tt < 2 ? P_BLAU + 5 : P_BLAU + 3);
+                }
                 continue;
             }
-            {
-                float nx = (float)x / r, ny = (float)y / r, nz = sqrtf(1.0f - nx * nx - ny * ny + 0.0001f);
-                float l = -0.62f * nx - 0.45f * ny + 0.64f * nz;
-                int u = ((int)(atan2f(nx, nz) * 40.74f) + du) & 255, v = (int)((asinf(ny > 1 ? 1 : ny < -1 ? -1 : ny) / 3.1416f + 0.5f) * 127);
-                int land = glob_land[v][u], wolke = glob_wolke[v][(u + du / 3) & 255], hell = (int)(l * 255), c;
-                if (abs(y) > r * 8 / 10 && land > 100) c = rampe(P_WOLKE, 16, 140 + hell / 2, xx, yy);
-                else if (land > 146) c = rampe(P_ERDE + 8, 8, 40 + hell * 3 / 4, xx, yy);
-                else c = rampe(P_ERDE, 8, 30 + hell * 3 / 4 + (land - 100) / 3, xx, yy);
-                if (wolke > 165 && hell > -60) c = rampe(P_WOLKE, 16, 120 + hell / 2 + (wolke - 165), xx, yy);
-                if (l < -0.1f) c = (int)BAYER(xx, yy) > 6 ? F_DUNKEL : c;
-                if (l < -0.3f) c = F_DUNKEL;
-                if (nz < 0.22f && l > 0) c = P_BLAU + 4;
-                px(xx, yy, c);
-            }
+            k = tx[x + r];
+            f = gk_f[ty][k];
+            if (!f) continue;
+            hell = gk_l[ty][k] * 2;
+            u = (gk_u[ty][k] + du) & 255;
+            land = glob_land[gk_v[ty][k]][u]; wolke = glob_wolke[gk_v[ty][k]][(u + du / 3) & 255];
+            if ((f & 4) && land > 100) c = rampe(P_WOLKE, 16, 140 + hell / 2, xx, yy);
+            else if (land > 146) c = rampe(P_ERDE + 8, 8, 40 + hell * 3 / 4, xx, yy);
+            else c = rampe(P_ERDE, 8, 30 + hell * 3 / 4 + (land - 100) / 3, xx, yy);
+            if (wolke > 165 && hell > -60) c = rampe(P_WOLKE, 16, 120 + hell / 2 + (wolke - 165), xx, yy);
+            if (hell < -25) c = (int)BAYER(xx, yy) > 6 ? F_DUNKEL : c;
+            if (hell < -76) c = F_DUNKEL;
+            if ((f & 2) && hell > 0) c = P_BLAU + 4;
+            fb[yy * W + xx] = (unsigned char)c;
         }
     }
     if (r >= 12) leuchten(cx, cy, r + r / 3 + 4, L_KALT, 1);
@@ -93,11 +122,14 @@ static void globus(int cx, int cy, int r, float rot, float gesicht)
 }
 
 /* ---------- Boden in Perspektive (wie in alten Rennspielen) ---------- */
-static unsigned char b3_tex[256][256];
-static int b3_art = -1;
+static unsigned char b3_texte[2][256][256], (*b3_tex)[256] = b3_texte[0];
+static int b3_art = -1, b3_da[2];
 static void b3_bauen(int art)
 {
     int u, v, i;
+    b3_tex = b3_texte[art]; b3_art = art;
+    if (b3_da[art]) return;
+    b3_da[art] = 1;
     for (v = 0; v < 256; v++)
         for (u = 0; u < 256; u++) {
             int n = fbm(u * 2, v * 2, 5, 3);
@@ -117,17 +149,31 @@ static void b3_bauen(int art)
     b3_art = art;
 }
 /* art 0 = Mond, 1 = Wolkendecke; horizont: Bildzeile, kx/kz: Kamera (seitlich / vorwaerts) */
+static unsigned char b3_farbe[2][2][256][16];   /* [art][flach][wert][bayer] */
+static signed char b3_fertig[2][2];
 static void boden3d(int art, int horizont, int unten, float kx, float kz)
 {
-    int x, y;
+    int x, y, fl = malstil_flach ? 1 : 0;
     if (b3_art != art) b3_bauen(art);
+    if (!b3_fertig[art][fl]) {
+        int v, b;
+        for (v = 0; v < 256; v++)
+            for (b = 0; b < 16; b++)
+                b3_farbe[art][fl][v][b] = (unsigned char)(art == 0 ? rampe(P_MOND, 16, v, b & 3, b >> 2) : rampe(P_WOLKE, 16, v + 60, b & 3, b >> 2));
+        b3_fertig[art][fl] = 1;
+    }
+    if (horizont < -1) horizont = -1;
     for (y = horizont + 1; y < unten && y < H; y++) {
-        float tiefe = 1800.0f / (float)(y - horizont), schritt = tiefe / 90.0f;
+        float tiefe = 1800.0f / (float)(y - horizont);
+        long schritt = (long)(tiefe / 90.0f * 65536.0f), wx = (long)((kx - 160 * tiefe / 90.0f) * 65536.0f);
         int nebel = (int)(tiefe / 9), vz = (int)(kz + tiefe) & 255;
-        float wx = kx - 160 * schritt;
+        const unsigned char *zeile = b3_tex[vz], (*farbe)[16] = b3_farbe[art][fl];
+        unsigned char *ziel = fb + y * W;
+        int by = (y & 3) << 2;
+        if (y < 0) continue;
         for (x = 0; x < W; x++, wx += schritt) {
-            int v = b3_tex[vz][(int)wx & 255] - nebel;
-            px(x, y, art == 0 ? rampe(P_MOND, 16, v, x, y) : rampe(P_WOLKE, 16, v + 60, x, y));
+            int v = zeile[(wx >> 16) & 255] - nebel;
+            ziel[x] = farbe[v < 0 ? 0 : v][by | (x & 3)];
         }
     }
 }
@@ -190,4 +236,12 @@ static void zoom_zeichnen(int cx, int cy, float s)
             if (c != TRANSP) fb[yy * W + xx] = (unsigned char)c;
         }
     }
+}
+
+/* alles Teure einmal beim Programmstart rechnen, damit es spaeter nicht hakt */
+static void drei_d_vorbereiten(void)
+{
+    if (!glob_da) glob_bauen();
+    if (!gk_da) gk_bauen();
+    b3_bauen(1); b3_bauen(0);
 }

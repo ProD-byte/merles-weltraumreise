@@ -542,6 +542,7 @@ void spiel_init(void)
     for (i = 0; i < 1024; i++) sintab[i] = (float)sin(i * 6.2831853 / 1024);
     paletten_grund();
     rausch_init();
+    drei_d_vorbereiten();
     sterne_init();
     laden();
     beste_laden();

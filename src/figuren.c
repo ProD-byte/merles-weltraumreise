@@ -171,7 +171,7 @@ static void rakete_zeichnen(int cx, int cy, int richtung, int flamme, int gross)
     /* Flamme mit Schein */
     if (flamme) {
         int l = 9 + (int)(tick_nr % 5) + (flamme > 1 ? 7 : 0), gx = richtung ? cx - 22 * rk_s : cx, gy = richtung ? cy : cy + 22 * rk_s;
-        leuchten(gx, gy, (14 + l) * rk_s, L_WARM, 1);
+        leuchten(gx, gy, (7 + l / 2) * rk_s, L_WARM, 1);
         for (u = 0; u < l; u++) {
             int b = 4 - u * 4 / l + ((tick_nr + u) & 1 && u > 3);
             for (v = -b; v <= b; v++) {
