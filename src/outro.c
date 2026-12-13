@@ -115,7 +115,7 @@ static float o_takt(void)
 }
 static int o_hopp(int h) { return (int)(o_takt() * h); }
 static int merle_zwinkern;          /* 1 = rechtes Auge zu */
-static int merle_haende;            /* 0 keine, 1 psst, 2 Schulterzucken, 3 Fernglas, 4 Wangen */
+static int merle_haende;            /* 0 keine, 2 Schulterzucken, 3 Fernglas, 4 Wangen */
 /* Sternschnuppe, alle paar Sekunden an anderer Stelle */
 static void o_sternschnuppe(int seed)
 {
@@ -128,20 +128,6 @@ static void o_sternschnuppe(int seed)
     }
     leuchten(x0 + (int)(z / 6), y0 + (int)(z / 14), 5, L_HELL, 1);
 }
-/* Kreisblende wie im Zeichentrickfilm */
-static void o_kreisblende(void)
-{
-    long d = 100000;
-    int i, x, y;
-    for (i = 1; i < O_SZN; i++) { long q = labs(o_ms - O_SZ[i][0]); if (q < d) d = q; }
-    if (d >= 380 || o_ms < 2000) return;
-    {
-        int rr = (int)(d * 190 / 380), r2 = rr * rr;
-        for (y = BALKEN; y < BALKEN_U; y++)
-            for (x = 0; x < W; x++) { int dx = x - 160, dy = y - 94; if (dx * dx + dy * dy > r2) fb[y * W + x] = F_SCHWARZ; }
-    }
-}
-
 /* Bild wackeln lassen (Raketenbrummen) */
 static void o_wackeln(int st)
 {
@@ -291,11 +277,6 @@ static void merle_nah(int cx, int cy, int bx, int by, int mund, int lid, int fra
         }
     }
     switch (merle_haende) {
-    case 1:     /* Zeigefinger an den Lippen: psst */
-        oval(cx + 4, cy + 46, 11, 9, F_LINIE, F_ANZUG); ellipse_licht(cx + 4, cy + 46, 11, 9);
-        rechteck(cx - 3, cy + 16, 7, 26, F_LINIE); rechteck(cx - 2, cy + 17, 5, 25, F_ANZUG);
-        oval(cx, cy + 17, 3, 3, F_LINIE, F_ANZUG);
-        break;
     case 2:     /* Schulterzucken: Haende hoch, Handflaechen nach oben */
         for (i = 0; i < 2; i++) {
             int sx = i ? 1 : -1, hx = cx + sx * 56, hy = cy + 26 - o_hopp(4);
@@ -485,7 +466,7 @@ static void o_countdown(int x, int y, int gross)
     text_bei(x, y, s, F_WEISS, gross);
 }
 
-static void outro_zeichnen(void)
+static void o_bild(void)
 {
     float t = o_t(), a = o_anteil();
     int i, m = o_mund();
@@ -648,9 +629,13 @@ static void outro_zeichnen(void)
         break;
     case T_PSST:        /* "ganz leise durch die Nacht": Finger an den Lippen */
         o_innen();
-        merle_haende = t > 0.4f ? 1 : 4;
-        merle_nah(160, 86 - o_hopp(2), (int)(sinf(t * 0.8f) * 2), -2, merle_haende == 1 ? 4 : m, t > 3.0f ? 1 : 0, 0, 0);
-        merle_haende = 0;
+        /* vertraeumt, wiegt den Kopf, singt ganz leise; kleine Noten schweben hoch */
+        merle_nah(160 + (int)(sinf(t * 1.6f) * 4), 86, 0, 0, m > 1 ? 1 : m, 2, 0, 0);
+        for (i = 0; i < 3; i++) {
+            float q = fmodf(t * 0.5f + i * 0.33f, 1.0f);
+            int nx = 196 + i * 10 + (int)(sinf(q * 6.0f + i) * 5), ny = 120 - (int)(q * 80);
+            fellipse(nx, ny, 3, 2, F_GELB); vlinie(nx + 3, ny - 9, ny, F_GELB); linie(nx + 3, ny - 9, nx + 7, ny - 6, F_GELB);
+        }
         o_fenster(160, 94, 70);
         o_glas(160, 94, 70);
         break;
@@ -1075,7 +1060,29 @@ static void outro_zeichnen(void)
     }
     if (!o_tz) teilchen_zeichnen();
     o_tz = 0;
-    o_kreisblende();
+}
+/* Schnitte: sonst hart im Takt, nur an den grossen Liedteilen eine ruhige, weiche Wischblende */
+static const long O_WEICH[] = {21900, 57060, 99620, 138579, 182200, 197600, 241380, 253000};
+#define O_WISCH 1100
+static unsigned char o_alt[W * H];
+static void outro_zeichnen(void)
+{
+    int i, x, y;
+    long seit = -1;
+    for (i = 0; i < (int)(sizeof O_WEICH / sizeof O_WEICH[0]); i++)
+        if (o_szene > 0 && O_SZ[o_szene][0] == O_WEICH[i] && o_ms < O_WEICH[i] + O_WISCH) seit = o_ms - O_WEICH[i];
+    if (seit >= 0) {
+        int pos = (int)(seit * (W + 140) / O_WISCH) - 70;
+        o_szene--; o_bild(); o_szene++;
+        memcpy(o_alt, fb, sizeof o_alt);
+        o_bild();
+        for (y = BALKEN; y < BALKEN_U; y++)
+            for (x = 0; x < W; x++) {
+                int k = x + (y - BALKEN) / 3 - pos;
+                if (k > 6) fb[y * W + x] = o_alt[y * W + x];
+                else if (k > -6 && (int)BAYER(x, y) * 3 > (k + 6) * 4) fb[y * W + x] = o_alt[y * W + x];
+            }
+    } else o_bild();
     /* Kinobalken und Untertitel */
     rechteck(0, 0, W, BALKEN, F_SCHWARZ);
     rechteck(0, BALKEN_U, W, H - BALKEN_U, F_SCHWARZ);
