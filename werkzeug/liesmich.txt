@@ -1,0 +1,80 @@
+MERLES WELTRAUMREISE - SPIELANLEITUNG  (Teil 2 von Merles Winterflitzer)
+========================================================================
+
+Worum geht es?
+--------------
+Jemand hat dem Saturn seine glitzernden Ringe geklaut! Raumfahrer Knopf
+(der Schneemann aus Teil 1) hat den Hilferuf per Funk gehoert. Merle fliegt
+los - erst mit dem Ballon, dann mit der Rakete bis zum Mond - und findet
+heraus, wer die Ringe genommen hat und warum. Kosmo, der kleine Astronaut,
+fliegt mit, feuert an und stellt an den Raumstationen die Raetsel.
+
+Starten
+-------
+MERLE2.EXE starten. Im Titelbild waehlst du mit Pfeil hoch/runter und Enter
+(oder mit der Maus):
+  Los geht's!   - neues Spiel (mit der Maerchen-Geschichte)
+  Weiter        - bei der Etappe weitermachen, bis zu der du gekommen bist
+  Stufe         - Leicht/Mittel/Schwer umschalten
+  Ausmalbild    - gleich ein Bild ausmalen
+  Bestenliste   - die 9 besten Spiele ansehen
+  Ende          - zurueck nach DOS
+
+Steuerung
+---------
+  Pfeiltasten          fliegen, laufen, auswaehlen
+  Pfeil hoch / Enter   auf dem Mond springen, bestaetigen
+  Maus                 in den Raetseln: anklicken, Puzzleteile ziehen, malen
+  Buchstaben, Zahlen   in den Raetseln eintippen
+  Enter                in den Erzaehlszenen: weiter
+  Esc                  Pause (weiterspielen oder zum Titel)
+Alles geht auch ohne Maus: Pfeiltasten waehlen, Enter bestaetigt.
+Gamepad/Joystick: Steuerkreuz und Knopf 1 oder 2.
+
+Die Reise (zwischen den Etappen zeigt die Reisekarte, wo Merle ist)
+-------------------------------------------------------------------
+  1. Ueber das Dorf     Ballon: hoch/runter, Voegeln und Drachen ausweichen
+  2. Hoch in die Wolken Ballon: Gewitterwolken und Blitze meiden
+  3. Raketenstart       Countdown 10 ... 1, dann senkrecht nach oben
+  4. Im Weltall         Asteroiden und Kometen ausweichen, Sterne sammeln
+  5. Beim Saturn        die verlorenen Ringstuecke einsammeln
+  6. Mondlandung        Pfeil hoch = bremsen, links/rechts = lenken.
+                        Ganz sanft auf dem Landeplatz aufsetzen!
+                        Zu schnell? "Hoppla" - einfach nochmal.
+  7. Auf dem Mond       laufen und springen, ueber Krater hopsen,
+                        bis zu der Hoehle mit den langen Ohren ...
+
+Stoesst Merle irgendwo an, verliert sie ein Herz. Sind alle Herzen weg,
+fliegt sie die Etappe einfach nochmal.
+
+Kosmos Raumstationen (nach jeder Etappe)
+----------------------------------------
+  Treibstoff tanken  Rechnen bis 20: richtigen Kanister anklicken
+                     oder die Zahl tippen
+  Funkspruch         Bild ansehen, Wort schreiben (Buchstaben klicken/tippen)
+  Weltraum-Puzzle    Bildteile mit der Maus an die richtige Stelle ziehen
+                     (ohne Maus: Teil waehlen, Enter, Platz waehlen, Enter)
+  Sternbild          Sterne der Reihe nach anklicken: 1, 2, 3 ...
+  Lesen              ein Wort lesen und das passende Bild anklicken
+  Schatten-Raetsel   welcher Schatten gehoert zu dem Ding?
+  Ausmalbild         Farbe waehlen und in eine Flaeche klicken.
+                     "Fertig" speichert das Bild als MALBILD1.BMP usw.
+Falsche Antworten kosten nichts - einfach nochmal probieren!
+
+Stufen
+------
+  Leicht   5 Herzen, langsamer, Rechnen bis 10, kurze Woerter, Puzzle 2x2
+  Mittel   4 Herzen, Rechnen bis 20, Puzzle 3x2
+  Schwer   3 Herzen, schneller, lange Woerter, Puzzle 3x3
+
+Technik
+-------
+DOS mit VGA und Sound Blaster (BLASTER-Variable, Standard A220 I5 D1),
+Maus ueber den Maustreiber (DOSBox hat ihn eingebaut).
+Optionen: MERLE2 -nosound, MERLE2 -nojoy, MERLE2 -nomaus.
+Spielstand: MERLE2.DAT, Bestenliste: BESTE2.DAT.
+
+Geraeusche
+----------
+Kenney "Sci-Fi Sounds" und weitere Kenney-Geraeusche, www.kenney.nl (CC0).
+Musik, Grafik, Geschichte und Programm: eigens fuer die Dave Box gemacht (2026).

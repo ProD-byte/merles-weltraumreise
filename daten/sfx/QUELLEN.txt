@@ -1,0 +1,26 @@
+Alle Geraeusche: Kenney (www.kenney.nl), Lizenz CC0 (gemeinfrei),
+siehe KENNEY_LIZENZ.txt und KENNEY_SCIFI_LIZENZ.txt.
+Alle Dateien in Mono 44,1 kHz umgewandelt.
+
+Aus "Sci-Fi Sounds" (kenney.nl/assets/sci-fi-sounds):
+  duese.wav      thrusterFire_000
+  start.wav      lowFrequency_explosion_000
+  funk.wav       computerNoise_000
+  kraftfeld.wav  forceField_000
+  metall.wav     impactMetal_000
+  tuer.wav       doorOpen_000
+  piep.wav       laserRetro_002
+  motor.wav      spaceEngineLow_000
+
+Wie in Teil 1 (Merles Winterflitzer):
+  glocke.wav   Impact Sounds    impactBell_heavy_000
+  stern.wav    Interface Sounds glass_001
+  herz.wav     Music Jingles    8-Bit jingles/jingles_NES03
+  sprung.wav   Digital Audio    phaseJump1
+  autsch.wav   Impact Sounds    impactSoft_heavy_000
+  klick.wav    Interface Sounds select_002
+  ok.wav       Interface Sounds confirmation_001
+  truhe.wav    Music Jingles    Steel jingles/jingles_STEEL10
+  ziel.wav     Music Jingles    Steel jingles/jingles_STEEL02
+  schade.wav   Music Jingles    Pizzicato jingles/jingles_PIZZI14
+  brems.wav    Impact Sounds    footstep_snow_000

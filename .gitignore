@@ -1,0 +1,10 @@
+*.log
+*.LOG
+*.DAT
+MALBILD*.BMP
+daten/sprache/*.WAV
+dist/
+shots/
+test/
+werkzeug/pcshot.exe
+musik_mp3/
