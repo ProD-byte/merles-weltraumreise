@@ -427,7 +427,6 @@ static void merle_nah(int cx, int cy, int bx, int by, int mund, int lid, int fra
             px(ix - 1, iy - 2, F_WEISS); px(ix - 2, iy - 2, F_WEISS); px(ix + 2, iy + 1, F_WEISS);
         }
         for (x = -8; x <= 8; x++) { px(ex + x, ey - 5 + (x * x) / 14, F_LINIE); if (abs(x) < 7) px(ex + x, ey - 6 + (x * x) / 14, F_LINIE); }   /* Wimpernlinie */
-        px(ex + 8 * au, ey - 5, F_LINIE);
         for (x = -6; x <= 6; x++) px(ex + x, ey + 3 - (x * x) / 18, F_HAUT2);                           /* Unterlid */
         if (lid == 1) for (y = ey - 6; y < ey - 1; y++) for (x = -8; x <= 8; x++) px(ex + x, y, y == ey - 2 ? F_LINIE : F_HAUT);
     }
