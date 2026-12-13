@@ -597,6 +597,22 @@ static void etappe_zeichnen(void)
     default:
         mond_hg(kam);
         mond_boden_zeichnen();
+        {   /* Merles Fahne mit Herz am Start, weht im Mondwind */
+            int fx = 150 - (int)kam, fy = mond_y(150), k;
+            if (fx > -30 && fx < W + 10) {
+                vlinie(fx, fy - 40, fy, F_LINIE); vlinie(fx + 1, fy - 40, fy, F_GRAU);
+                for (k = 0; k < 24; k++) { int w = (int)(sinf(t * 0.12f + k * 0.35f) * 2); vlinie(fx + 2 + k, fy - 40 + w, fy - 24 + w, k == 23 ? F_LINIE : F_PINK); px(fx + 2 + k, fy - 40 + w, F_LINIE); px(fx + 2 + k, fy - 24 + w, F_LINIE); }
+                bild(&D_HERZ, fx + 10, fy - 36 + (int)(sinf(t * 0.12f + 3) * 2));
+                fkreis(fx + 1, fy - 41, 1, F_GELB);
+            }
+        }
+        {   /* Fussspuren hinter Merle */
+            static int spur_x[24], spur_n;
+            int k;
+            if (sy >= 167 && (jetzt.links || jetzt.rechts) && (int)t % 14 == 0) { spur_x[spur_n % 24] = (int)sx - 10 + (spur_n & 1) * 4; spur_n++; }
+            if (e_t < 2) spur_n = 0;
+            for (k = 0; k < 24 && k < spur_n; k++) { int x = spur_x[k] - (int)kam; if (x > -4 && x < W + 4) fellipse(x, mond_y(spur_x[k]) + 2 + (k & 1), 2, 1, P_MOND + 4); }
+        }
         obj_zeichnen_seite();
         schatten_weich((int)(sx - kam), mond_y((int)sx) + 1, sy < 160 ? 6 : 9, 2);
         schatten_weich((int)(sx - kam) - 26, mond_y((int)sx - 26) + 1, 8, 2);

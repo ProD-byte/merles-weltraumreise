@@ -869,6 +869,30 @@ static void mondnah_hg(float t)
 }
 
 /* ======================= Raumstation (Raetsel) ======================= */
+/* gekritzeltes Kinderbild auf Papier: 0 = Haus mit Sonne, 1 = Rakete mit Herz */
+static void station_bild(int x0, int y0, int art)
+{
+    int x, y, i;
+    for (y = 0; y < 30; y++) for (x = 0; x < 34; x++) px(x0 + x, y0 + y + (x > 30 && y < 3 ? 0 : 0), x == 0 || y == 0 || x == 33 || y == 29 ? F_SCHNEE3 : F_WEISS);
+    rechteck(x0 + 12, y0 - 2, 10, 4, F_GELB);                       /* Klebeband */
+    if (art == 0) {
+        for (i = 0; i < 12; i++) linie(x0 + 4 + i, y0 + 26 - (i & 1), x0 + 5 + i, y0 + 25, F_GRUEN);
+        for (y = 15; y < 25; y++) for (x = 7; x < 19; x++) px(x0 + x, y0 + y, (x == 7 || x == 18 || y == 15 || y == 24) ? F_LINIE : F_PINK);
+        for (i = 0; i <= 7; i++) { px(x0 + 6 + i, y0 + 14 - i, F_ROT); px(x0 + 19 - i, y0 + 14 - i, F_ROT); }
+        rechteck(x0 + 11, y0 + 19, 4, 5, F_HAAR2);
+        fkreis(x0 + 27, y0 + 7, 3, F_GELB);
+        for (i = 0; i < 8; i++) { float a = i * 0.785f; px(x0 + 27 + (int)(cosf(a) * 5), y0 + 7 + (int)(sinf(a) * 5), F_GELB); }
+        for (x = 0; x < 34; x += 3) px(x0 + x, y0 + 27, F_GRUEN);
+    } else {
+        for (y = 6; y < 23; y++) for (x = 12; x < 20; x++) px(x0 + x, y0 + y, x == 12 || x == 19 ? F_LINIE : F_WEISS);
+        for (i = 0; i < 5; i++) linie(x0 + 12 + i, y0 + 6 - i, x0 + 19 - i, y0 + 6 - i, F_ROT);
+        fkreis(x0 + 16, y0 + 12, 2, F_BLAU);
+        linie(x0 + 12, y0 + 22, x0 + 9, y0 + 25, F_ROT); linie(x0 + 19, y0 + 22, x0 + 22, y0 + 25, F_ROT);
+        for (i = 0; i < 4; i++) px(x0 + 15 + (i & 1), y0 + 24 + i, i < 2 ? F_GELB : F_KAROTTE);
+        bild(&D_HERZ, x0 + 23, y0 + 5);
+        for (i = 0; i < 5; i++) px(x0 + 3 + (i * 7) % 9, y0 + 4 + (i * 5) % 20, F_GELB);
+    }
+}
 static void male_station(int wx0)
 {
     int x, y, i;
@@ -922,7 +946,30 @@ static void station_hg(void)
     ebene_bauen(3, 600, male_station);
     ebene_zeichnen(3, 0, 0);
     tab_ellipse(278, 40, 26, 26, L_KALT, 3);               /* Glas */
+    /* Merles Bilder an der Wand (mit Klebeband) */
+    station_bild(18, 58, 0);
+    station_bild(252, 92, 1);
+    /* Blumentopf in der Ecke */
+    {
+        int bx = 250, x, y, i;
+        for (y = 150; y < 168; y++) for (x = -7 + (168 - y) / 6; x <= 7 - (168 - y) / 6; x++) px(bx + x, y, abs(x) >= 6 - (168 - y) / 6 ? F_LINIE : F_ROT);
+        rechteck(bx - 9, 148, 18, 3, F_LINIE); rechteck(bx - 8, 149, 16, 1, F_ROT);
+        for (i = 0; i < 5; i++) { int ex = bx - 8 + i * 4, ey = 132 + abs(i - 2) * 4; linie(bx, 148, ex, ey, F_GRUEN); oval(ex, ey, 3, 2, F_LINIE, F_HELLGRUEN); }
+        oval(bx, 126, 4, 4, F_LINIE, F_GELB); px(bx, 126, F_ROT);
+    }
+
     px(262, 26, F_WEISS); px(263, 25, F_WEISS); px(264, 24, F_WEISS);
+    {   /* Lichterkette */
+        int i;
+        static const int farb[4] = {F_ROT, F_GELB, F_HELLGRUEN, F_PINK};
+        for (i = 0; i < 12; i++) {
+            int x = 20 + i * 18, y = 16 + (int)(sinf((i % 4) * 0.785f) * 5);
+            int an = ((tick_nr / 20) + i) % 4 != 0;
+            px(x, y - 2, F_LINIE); px(x - 9, y - 3 + ((i & 1) ? 1 : 0), F_LINIE);
+            fellipse(x, y, 1, 2, an ? farb[i & 3] : F_GRAU2);
+            if (an) leuchten(x, y, 5, (i & 1) ? L_WARM : L_KALT, 1);
+        }
+    }
     {   /* blinkende Lampen */
         static const int lx[4] = {30, 60, 200, 230};
         int i;

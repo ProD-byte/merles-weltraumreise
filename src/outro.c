@@ -483,7 +483,7 @@ static void outro_zeichnen(void)
         if (o_ms > 129000) o_bubble(260, 30, "Bald da!");
         break;
     case T_MONDNAH: {   /* der Mond wartet ... und jemand lugt hervor */
-        int oh = t > 2.0f ? (int)(fminf((t - 2.0f) * 8, 9)) : 0;
+        int oh = t > 2.0f ? ((t - 2.0f) * 8 > 9 ? 9 : (int)((t - 2.0f) * 8)) : 0;
         mondnah_hg(o_ms * 0.01f);
         if (oh) { fellipse(232, 118 - oh, 2, oh, F_WEISS); fellipse(240, 119 - oh, 2, oh, F_WEISS); px(232, 118 - oh + 1, F_ROSA); px(240, 119 - oh + 1, F_ROSA); }
         rakete_zeichnen(150, 40 + (int)(a * 60), 0, 1, 1);
