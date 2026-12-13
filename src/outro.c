@@ -12,7 +12,7 @@
 enum {
     T_TITEL, T_RAMPE, T_AUFSTIEG, T_WOLKEN, T_FENSTER, T_ERDE_POV, T_KOSMO_FENSTER, T_NACHTFLUG,
     T_NAH_STERNE, T_MURMEL, T_SATURN_TRAURIG, T_FREUNDE, T_KOMET, T_STEUER, T_MOEHRE, T_RAETSELN,
-    T_KOSMO_LACHT, T_MONDNAH, T_MONDLAUF, T_DAUMEN, T_RINGE, T_HOEHLE, T_GAEHNEN, T_DORF_NACHT,
+    T_KOSMO_LACHT, T_MONDNAH, T_MONDLAUF, T_MURMEL_HAND, T_RINGE, T_HOEHLE, T_GAEHNEN, T_DORF_NACHT,
     T_MOND_NETT, T_NAH_JUBEL, T_PARTY, T_GRUPPE, T_GUTE_NACHT, T_WEGFLUG, T_ABSPANN, T_ENDE
 };
 static const long O_SZ[][2] = {
@@ -20,7 +20,7 @@ static const long O_SZ[][2] = {
     {32780, T_FENSTER}, {38840, T_ERDE_POV}, {44600, T_KOSMO_FENSTER}, {50000, T_NACHTFLUG},
     {56300, T_NAH_STERNE}, {65900, T_MURMEL}, {77060, T_SATURN_TRAURIG}, {88000, T_FREUNDE},
     {99620, T_KOMET}, {109340, T_STEUER}, {114920, T_MOEHRE}, {120400, T_RAETSELN},
-    {126000, T_KOSMO_LACHT}, {131660, T_MONDNAH}, {137800, T_MONDLAUF}, {147200, T_DAUMEN},
+    {126000, T_KOSMO_LACHT}, {131660, T_MONDNAH}, {137800, T_MONDLAUF}, {147200, T_MURMEL_HAND},
     {157700, T_RINGE}, {169620, T_HOEHLE}, {181500, T_GAEHNEN}, {188160, T_DORF_NACHT},
     {191180, T_MOND_NETT}, {196800, T_NAH_JUBEL}, {206160, T_PARTY}, {228200, T_GRUPPE},
     {240000, T_GUTE_NACHT}, {244820, T_WEGFLUG}, {253000, T_ABSPANN}, {OUTRO_LAENGE, T_ENDE}
@@ -59,7 +59,8 @@ static int outro_tick(const Eingabe *e, int abbruch)
         long d = 100000;
         int i;
         for (i = 1; i < O_SZN; i++) { long x = labs(o_ms - O_SZ[i][0]); if (x < d) d = x; }
-        pal_hell = o_ms < 1500 ? (int)(o_ms * 64 / 1500) : d < 250 ? (int)(d * 64 / 250) : 64;
+        (void)d;
+        pal_hell = o_ms < 1500 ? (int)(o_ms * 64 / 1500) : 64;
         if (o_ms > OUTRO_LAENGE - 1500) pal_hell = (int)((OUTRO_LAENGE - o_ms) * 64 / 1500);
     }
     if (typ == T_PARTY && ztimer % 35 == 0) feuerwerk_rakete(40 + zuf(240), 30 + zuf(60));
@@ -91,6 +92,42 @@ static int o_mund(void)
     return 0;
 }
 static int o_blinzeln(void) { return (o_ms % 3100) < 130; }
+/* Takt des Liedes (ca. 85 Schlaege pro Minute): 1.0 genau auf dem Schlag, faellt dann ab */
+#define O_SCHLAG 702.8f
+#define O_PHASE 172.0f
+static float o_takt(void)
+{
+    float p = fmodf((float)o_ms - O_PHASE, O_SCHLAG) / O_SCHLAG;
+    if (p < 0) p += 1.0f;
+    return (1.0f - p) * (1.0f - p);
+}
+static int o_hopp(int h) { return (int)(o_takt() * h); }
+static int merle_zwinkern;          /* 1 = rechtes Auge zu */
+/* Sternschnuppe, alle paar Sekunden an anderer Stelle */
+static void o_sternschnuppe(int seed)
+{
+    long per = 3700 + seed * 450, z = (o_ms + seed * 1111) % per;
+    int x0 = 40 + (int)((o_ms / per * 97 + seed * 53) % 220), y0 = BALKEN + 6 + (int)((o_ms / per * 31 + seed * 17) % 50), i;
+    if (z > 700) return;
+    for (i = 0; i < 14; i++) {
+        int x = x0 + (int)(z / 6) - i * 2, y = y0 + (int)(z / 14) - i;
+        px(x, y, i < 3 ? F_WEISS : i < 8 ? F_SCHNEE2 : F_SCHNEE3);
+    }
+    leuchten(x0 + (int)(z / 6), y0 + (int)(z / 14), 5, L_HELL, 1);
+}
+/* Kreisblende wie im Zeichentrickfilm */
+static void o_kreisblende(void)
+{
+    long d = 100000;
+    int i, x, y;
+    for (i = 1; i < O_SZN; i++) { long q = labs(o_ms - O_SZ[i][0]); if (q < d) d = q; }
+    if (d >= 380 || o_ms < 2000) return;
+    {
+        int rr = (int)(d * 190 / 380), r2 = rr * rr;
+        for (y = BALKEN; y < BALKEN_U; y++)
+            for (x = 0; x < W; x++) { int dx = x - 160, dy = y - 94; if (dx * dx + dy * dy > r2) fb[y * W + x] = F_SCHWARZ; }
+    }
+}
 
 /* Bild wackeln lassen (Raketenbrummen) */
 static void o_wackeln(int st)
@@ -187,7 +224,7 @@ static void merle_nah(int cx, int cy, int bx, int by, int mund, int lid, int fra
     /* Augen */
     for (i = 0; i < 2; i++) {
         int ex = cx + (i ? 14 : -14), ey = cy + 3;
-        if (lid >= 2 || (o_blinzeln() && lid == 0)) {
+        if (lid >= 2 || (o_blinzeln() && lid == 0) || (merle_zwinkern && i == 1)) {
             for (x = -6; x <= 6; x++) px(ex + x, ey + 1 + (36 - x * x) / 14, F_LINIE);
             continue;
         }
@@ -253,6 +290,18 @@ static void o_erde_lacht(int cx, int cy, int r, float wie)
     for (x = -r / 3; x <= r / 3; x++) { int yy = cy + r / 5 + (int)((r * r / 9 - x * x) * wie / (r + 1)) / 3; px(cx + x, yy, F_LINIE); px(cx + x, yy + 1, F_LINIE); }
     fkreis(cx - r / 2, cy + r / 8, k, F_WANGE); fkreis(cx + r / 2, cy + r / 8, k, F_WANGE);
 }
+/* Hand haelt die Erde wie eine Murmel zwischen Daumen und Zeigefinger */
+static void o_murmelhand(int x, int y)
+{
+    int i;
+    for (i = -11; i <= 11; i++) dlinie(x + 14 + i / 2, y + 30 + i, x + 70 + i, y + 110 + i / 2, i == -11 || i == 11 ? F_LINIE : F_ANZUG);   /* Arm */
+    oval(x + 12, y + 30, 18, 16, F_LINIE, F_ANZUG);                         /* Handflaeche */
+    oval(x - 2, y + 8, 6, 17, F_LINIE, F_ANZUG);                            /* Zeigefinger oben */
+    oval(x + 4, y + 40, 15, 6, F_LINIE, F_ANZUG);                           /* Daumen unten */
+    for (i = 0; i < 3; i++) linie(x + 18, y + 22 + i * 6, x + 28, y + 22 + i * 6, F_SCHNEE3);  /* weitere Finger */
+    ellipse_licht(x + 10, y + 26, 22, 26);
+    rechteck(x + 26, y + 40, 18, 5, F_GRAU);
+}
 /* Daumen hoch im Handschuh (verdeckt die Erde) */
 static void o_daumen(int x, int y)
 {
@@ -286,16 +335,32 @@ static void outro_zeichnen(void)
     float t = o_t(), a = o_anteil();
     int i, m = o_mund();
     switch (o_typ()) {
-    case T_TITEL:
+    case T_TITEL: {     /* Titel: Buchstaben fallen einzeln herein */
+        static const char *const WORT = "Weltraumreise";
+        int n = (int)strlen(WORT);
         weltraum_hg(o_ms * 0.004f);
-        erde_zeichnen(250, 150, 30);
-        if (o_ms > 2000) text_mitte(56, "Merles", F_PINK, 2);
-        if (o_ms > 3500) text_mitte(84, "Weltraumreise", F_GELB, 3);
+        o_sternschnuppe(0); o_sternschnuppe(3);
+        erde_zeichnen(262, 140, 26);
+        saturn_zeichnen(52, 48, 12, 1.0f, -1, 2);
+        mond_klein(206, 146, 9);
+        if (o_ms > 2000) { int y = 56 - (o_ms < 2600 ? (int)((2600 - o_ms) / 10) : 0); text_mitte(y, "Merles", F_PINK, 2); }
+        for (i = 0; i < n; i++) {
+            long t0 = 3200 + i * 140;
+            char c[2] = {WORT[i], 0};
+            int y = 84;
+            if (o_ms < t0) continue;
+            if (o_ms < t0 + 500) { float q = (o_ms - t0) / 500.0f; y = 84 - (int)((1 - q) * (1 - q) * 80) - (int)(sinf(q * 3.1416f) * 0) ; }
+            text_roh(4 + i * 24, y, c, F_GELB, 3);
+            if (o_ms >= t0 && o_ms < t0 + 120) glitzer(16 + i * 24, y + 24, 2);
+        }
         if (o_ms > 6500) text_mitte(134, "Merle fliegt zu den Sternen", F_SCHNEE2, 1);
         break;
+    }
     case T_RAMPE:
         berg_hg(266);
         rakete_zeichnen(272, 92, 0, t > 8.0f ? 2 : 0, 1);
+        kosmo_zeichnen(60, 176 - (t > 8.5f ? o_hopp(4) : 0), 1, (tick_nr / 12) & 1 ? 2 : 0, 0, 1);
+        if ((tick_nr / 20) & 1) leuchten(246, 40, 10, L_WARM, 2);
         if (t > 4.0f && (ztimer & 1)) { float w = zuff() * 3.1416f; teilchen(272 + cosf(w) * 20, 118, cosf(w) * (1.2f + zuff()), -0.3f - zuff() * 0.6f, P_WOLKE + 12, 70 + zuf(40), 5); }
         if (t < 9.5f) { char s[12]; int n = 10 - (int)(t * 10.0f / 9.5f); sprintf(s, "%d", n < 1 ? 1 : n); text_bei(130, 70, s, F_WEISS, 4); }
         break;
@@ -303,6 +368,8 @@ static void outro_zeichnen(void)
         berg_hg_dy(266, (int)(a * 300));
         for (i = 0; i < 3; i++) teilchen(160 + zuf(10) - 5, 140, (zuff() - 0.5f), 1.0f + zuff(), P_FEUER + 8 + zuf(8), 25, 1);
         rakete_zeichnen(160, 110 - (int)(a * 20), 0, 2, 1);
+        for (i = 0; i < 4; i++) vogel_zeichnen(40 + i * 22 - (int)(t * 30), 60 + (i & 1) * 8 + (int)(t * 4), 1);
+        if (ztimer % 3 == 0) teilchen(150 + zuf(20), 150, (zuff() - 0.5f) * 3, 0.3f, P_WOLKE + 12, 90, 5);
         teilchen_zeichnen();
         o_wackeln(t < 3.0f ? 2 : 1);
         break;
@@ -310,6 +377,7 @@ static void outro_zeichnen(void)
         wolken_hg(o_ms * 0.06f);
         for (i = 0; i < 4; i++) { int y = (int)(t * 60 + i * 80) % 280 - 40; wolke_var((i * 97 + 30) % 320, y, 60 + (i & 1) * 24, 0, i); }
         rakete_zeichnen(160, 100, 0, 2, 1);
+        if (ztimer % 2 == 0) teilchen(160 + zuf(6) - 3, 130, (zuff() - 0.5f) * 0.6f, 1.5f, P_WOLKE + 10, 60, 5);
         break;
     case T_FENSTER: {   /* "Ich schau durchs runde Fenster" – Merle schaut sich um */
         int bx = t < 2.0f ? -3 : t < 4.0f ? 3 : 0;
@@ -322,6 +390,8 @@ static void outro_zeichnen(void)
     case T_ERDE_POV:    /* Blick aus dem Fenster: die Erde, ganz klein */
         weltraum_hg(o_ms * 0.01f);
         o_erde_lacht(160, 94 + (int)(a * 10), 60 - (int)(a * 44), 0);
+        satellit_zeichnen(60 + (int)(a * 200), 60 + (int)(a * 30));
+        mond_klein(200 - (int)(a * 30), 60, 6);
         o_fenster(160, 94, 70);
         o_glas(160, 94, 70);
         break;
@@ -333,12 +403,14 @@ static void outro_zeichnen(void)
         break;
     case T_NACHTFLUG:
         weltraum_hg(o_ms * 0.08f);
+        fkreis(260 - (int)(t * 40), 50, 9, F_ROT); kugel_licht(260 - (int)(t * 40), 50, 9, 0);          /* der rote Planet zieht vorbei */
+        o_sternschnuppe(1);
         for (i = 0; i < 14; i++) { int y = BALKEN + 6 + (i * 37) % 136, x = W - (int)((o_ms / 3 + i * 97) % (W + 60)); linie(x, y, x + 20, y, F_SCHNEE3); }
         rakete_zeichnen(150, 94 + (int)(sinf(t * 1.5f) * 4), 1, 1, 1);
         break;
     case T_NAH_STERNE:  /* "Merle fliegt zu den Sternen, ganz leise durch die Nacht" */
         o_innen();
-        merle_nah(160, 86, (int)(sinf(t * 0.8f) * 2), -3, m, t > 5.0f ? 1 : 0, 0, 0);
+        merle_nah(160, 86 - o_hopp(2), (int)(sinf(t * 0.8f) * 2), -3, m, t > 5.0f ? 1 : 0, 0, 0);
         o_fenster(160, 94, 70);
         o_glas(160, 94, 70);
         for (i = 0; i < 6; i++) if ((ztimer / 6 + i * 7) % 20 < 3) glitzer(110 + (i * 37) % 100, 40 + (i * 53) % 100, 1);
@@ -349,25 +421,28 @@ static void outro_zeichnen(void)
         weltraum_hg(o_ms * 0.005f);
         o_erde_lacht(160, 94, r, lacht > 1 ? 1 : lacht);
         leuchten(160, 94, r + 14, L_KALT, 1);
+        mond_klein((int)(160 - cosf(t * 0.9f) * (r + 30)), (int)(94 - sinf(t * 0.9f) * 14), 5);
         rakete_zeichnen((int)(160 + cosf(t * 0.6f) * 110), (int)(94 + sinf(t * 0.6f) * 40), 1, 1, 0);
         break;
     }
     case T_SATURN_TRAURIG:
         weltraum_hg(o_ms * 0.01f);
         saturn_zeichnen(220, 96, 46, 0.0f, -1, 0);
+        for (i = 0; i < 4; i++) { int sx = 210 + i * 8 - (int)((o_ms / 30 + i * 50) % 160); if (sx > 20) px(sx, 96 + i * 9, P_GOLD + 5); }   /* verlorene Glitzerkruemel */
         rakete_zeichnen(-20 + (int)(a * 130), 90, 1, 1, 1);
         break;
     case T_FREUNDE:
         sternwarte_hg();
         saturn_zeichnen(60, 106, 20, 0.0f, -1, 1);
-        knopf_zeichnen(250, 172, 0, 0, 0);
-        kosmo_zeichnen(160, 168, 1, 0, 0, 1);
-        merle_astronaut(100, 168, 4, 0);
+        knopf_zeichnen(250, 172 - o_hopp(2), 0, 0, 0);
+        kosmo_zeichnen(160, 168 - o_hopp(3), 1, 0, 0, 1);
+        merle_astronaut(100, 168 - o_hopp(3), 4, 0);
         for (i = 0; i < 3; i++) { int hy = 120 - (int)((o_ms / 20 + i * 40) % 100); if (hy > BALKEN) bild(&D_HERZ, 130 + i * 30, hy); }
         break;
     case T_KOMET:
         weltraum_hg(o_ms * 0.05f);
         komet_zeichnen(330 - (int)(a * 420), 20 + (int)(a * 120));
+        if (ztimer % 2 == 0) teilchen(330 - a * 420 + 10, 20 + a * 120, 1.0f + zuff(), (zuff() - 0.5f), zuf(2) ? P_EIS + 7 : P_GOLD + 6, 40, 3);
         rakete_zeichnen(100, 110 + (int)(sinf(t * 2.0f) * 6), 1, 1, 1);
         break;
     case T_STEUER:      /* "ich halt mich gut am Steuer, ganz ruhig, ganz steif" */
@@ -386,6 +461,8 @@ static void outro_zeichnen(void)
         weltraum_hg(o_ms * 0.02f);
         for (i = 0; i < 9; i++) { int kx = 180 + i * 18 + (int)(sinf(t + i) * 3), ky = 90 + (int)(sinf(t * 0.8f + i * 0.7f) * 8); fkreis(kx, ky, 1, F_KAROTTE); }
         moehre_zeichnen(150, 92 + (int)(sinf(t * 1.3f) * 5));
+        for (i = 0; i < 4; i++) { int fx = 230 + (int)(sinf(t * 2 + i) * 4) + i * 20, fy = 50 + i * 7; if ((ztimer / 10 + i) % 4 == 0) px(fx, fy, F_WEISS); }
+        mond_klein(290, 60, 16);
         leuchten(150, 92, 16, L_WARM, 1);
         if ((ztimer / 8) % 5 == 0) glitzer(150, 92, 1);
         rakete_zeichnen(-30 + (int)(a * 120), 130, 1, 1, 0);
@@ -405,36 +482,48 @@ static void outro_zeichnen(void)
         o_glas(160, 94, 70);
         if (o_ms > 129000) o_bubble(260, 30, "Bald da!");
         break;
-    case T_MONDNAH:
+    case T_MONDNAH: {   /* der Mond wartet ... und jemand lugt hervor */
+        int oh = t > 2.0f ? (int)(fminf((t - 2.0f) * 8, 9)) : 0;
         mondnah_hg(o_ms * 0.01f);
-        rakete_zeichnen(160, 40 + (int)(a * 60), 0, 1, 1);
+        if (oh) { fellipse(232, 118 - oh, 2, oh, F_WEISS); fellipse(240, 119 - oh, 2, oh, F_WEISS); px(232, 118 - oh + 1, F_ROSA); px(240, 119 - oh + 1, F_ROSA); }
+        rakete_zeichnen(150, 40 + (int)(a * 60), 0, 1, 1);
         break;
+    }
     case T_MONDLAUF:
         mond_hg(t * 20);
+        for (i = 0; i < 8; i++) { int fx = 100 - i * 14 + (int)(fmodf(t * 20, 14)); if (fx > 0) fellipse(fx, 173 + (i & 1), 2, 1, P_MOND + 5); }   /* Fussspuren */
+        if (ztimer % 12 == 0) { teilchen(112, 169, -0.4f, -0.3f, P_MOND + 12, 30, 6); teilchen(82, 169, -0.4f, -0.3f, P_MOND + 12, 30, 6); }
         merle_astronaut(110, 170, (tick_nr / 12) & 1, 0);
         kosmo_schritt = (int)(tick_nr / 8) & 3;
         kosmo_zeichnen(80, 170, 1, 0, 0, 0);
         kosmo_schritt = -1;
         schatten_weich(120, 171, 9, 2); schatten_weich(80, 171, 8, 2);
         break;
-    case T_DAUMEN: {    /* "die Erde wird zur Murmel": mit dem Daumen verdeckt */
-        int y = a < 0.3f ? 200 - (int)(a / 0.3f * 170) : a < 0.75f ? 30 : 30 + (int)((a - 0.75f) / 0.25f * 170);
-        mond_hg(0);
-        merle_astronaut(100, 170, 4, 0);
-        o_daumen(252 - (a > 0.5f && a < 0.75f ? (int)((a - 0.5f) * 80) : 0), y);
+    case T_MURMEL_HAND: {   /* "die Erde wird zur Murmel": Merle haelt sie zwischen zwei Fingern */
+        int ex = 222, ey = 66;
+        weltraum_hg(o_ms * 0.004f);
+        o_sternschnuppe(2);
+        rechteck(0, 150, W, 16, P_MOND + 6);
+        merle_zwinkern = t > 4.0f && t < 6.0f;
+        merle_nah(110, 86 - o_hopp(2), 3, -1, m, 0, 0, 1);
+        merle_zwinkern = 0;
+        o_erde_lacht(ex + (int)(sinf(t * 1.1f) * 8), ey + 30 - o_hopp(6), 18, t > 1.5f ? 1.0f : t / 1.5f);   /* kleine lachende Erde huepft im Takt */
+        if ((ztimer / 9) % 6 == 0) glitzer(ex, ey + 30, 1);
         break;
     }
     case T_RINGE: {
         float r = a * 1.6f;
         weltraum_hg(o_ms * 0.01f);
-        saturn_zeichnen(160, 96, 48, r > 1.0f ? 1.0f : r, -1, r > 0.6f ? 2 : 1);
+        saturn_zeichnen(160, 96 - (r > 1.0f ? o_hopp(3) : 0), 48, r > 1.0f ? 1.0f : r, -1, r > 0.6f ? 2 : 1);
+        if (r > 1.0f) { mond_klein(40, 140, 14); luno_zeichnen(40, 128, 1, 0, 0, 2); }
         break;
     }
     case T_HOEHLE:
         hoehle_hg(0);
         luno_zeichnen(200, 172, 1, 0, 0, 2);
-        kosmo_zeichnen(150, 172, 1, 0, 0, 1);
+        kosmo_zeichnen(150, 172 - o_hopp(3), 1, 0, 0, 1);
         merle_astronaut(100, 172, 4, 0);
+        for (i = 0; i < 3; i++) { int hy = 120 - (int)((o_ms / 22 + i * 36) % 90); if (hy > BALKEN) bild(&D_HERZ, 150 + i * 16, hy); }
         break;
     case T_GAEHNEN:     /* "Und wenn ich mal ganz muede bin, dann schau ich zu der Erde hin" */
         o_innen();
@@ -450,15 +539,23 @@ static void outro_zeichnen(void)
         tab_bild(L_DUNKEL2, 16);
         tab_bild(L_KALT, 12);
         sternenhimmel(0, 0, 100, 64);
-        for (i = 0; i < 6; i++) { int x = 30 + i * 52, y = 150 + (i & 1) * 4; px(x, y, F_GELB); px(x + 1, y, F_GELB); leuchten(x, y, 6, L_WARM, 1); }
+        o_sternschnuppe(4);
+        for (i = 0; i < 6; i++) {          /* Fenster gehen nacheinander aus: alle gehen schlafen */
+            int x = 30 + i * 52, y = 150 + (i & 1) * 4;
+            if (t * 2.2f > i + 1) continue;
+            px(x, y, F_GELB); px(x + 1, y, F_GELB); leuchten(x, y, 6, L_WARM, 1);
+        }
         mond_klein(270, 34, 12);
+        px(266, 34, F_LINIE); px(273, 34, F_LINIE); for (i = -3; i <= 3; i++) px(270 + i, 38 + (9 - i * i) / 4, F_LINIE);  /* der Mond laechelt */
         break;
     case T_MOND_NETT:
         mond_hg(0);
         erde_zeichnen(250, 50, 34);
         merle_astronaut(110, 170, 4, 1);
-        kosmo_zeichnen(150, 170, 1, 0, 0, 0);
-        luno_zeichnen(196, 170, 1, 0, 0, 2);
+        kosmo_zeichnen(150, 170 - o_hopp(2), 1, 0, 0, 0);
+        luno_zeichnen(196, 170, 1, 0, 0, 1);
+        moehre_zeichnen(212, 150);
+        o_sternschnuppe(5);
         schatten_weich(120, 171, 14, 2);
         break;
     case T_NAH_JUBEL:   /* Grossaufnahme im Helm, dahinter Feuerwerk */
@@ -470,14 +567,27 @@ static void outro_zeichnen(void)
         mond_hg(0);
         saturn_zeichnen(140, 64, 18, 1.0f, -1, 2);
         for (i = 0; i < 5; i++) { int x = 30 + i * 70; linie(x, BALKEN + 4, x + 70, BALKEN + 10, F_SCHNEE3); fellipse(x + 35, BALKEN + 9, 3, 4, (i + tick_nr / 20) & 1 ? F_GELB : F_PINK); leuchten(x + 35, BALKEN + 9, 6, L_WARM, 1); }
+        for (i = 0; i < 4; i++) {           /* Discolichter im Takt */
+            int lx = 40 + i * 80, k, art = ((o_ms / 703) + i) & 1 ? L_WARM : L_KALT;
+            for (k = BALKEN; k < 176; k++) { int w = (k - BALKEN) / 5 + 1, mx = lx + (int)(sinf(t * 1.5f + i) * (k - BALKEN) / 3); tab_zeile(k, mx - w, mx + w, ltab[art]); }
+        }
         o_figuren_reihe(176, 1);
         break;
-    case T_GRUPPE:
+    case T_GRUPPE: {        /* Gruppenfoto: Klick! */
+        long foto = 233200;
         mond_hg(0);
         saturn_zeichnen(120, 62, 20, 1.0f, -1, 2);
         o_figuren_reihe(176, 0);
-        if (ztimer % 30 == 0) konfetti(10);
+        if (o_ms < foto && ztimer % 30 == 0) konfetti(10);
+        if (o_ms >= foto && o_ms < foto + 180) { rechteck(0, BALKEN, W, BALKEN_U - BALKEN, F_WEISS); break; }
+        if (o_ms >= foto) {             /* Polaroid-Rahmen */
+            rechteck(0, BALKEN, W, 20, F_WEISS); rechteck(0, BALKEN_U - 6, W, 6, F_WEISS);
+            rechteck(0, BALKEN, 8, BALKEN_U - BALKEN, F_WEISS); rechteck(W - 8, BALKEN, 8, BALKEN_U - BALKEN, F_WEISS);
+            text_mitte(BALKEN + 3, "Freunde für immer", F_LINIE, 1);
+            if (o_ms < foto + 1500) text_roh(14, 48, "Klick!", F_ROT, 1);
+        }
         break;
+    }
     case T_GUTE_NACHT:  /* "Gute Nacht, du Erde": Merle winkt aus dem Fenster */
         o_innen();
         merle_nah(150, 86, 3, 2, m, a > 0.75f ? 1 : 0, 0, 0);
@@ -489,6 +599,8 @@ static void outro_zeichnen(void)
         weltraum_hg(o_ms * 0.004f);
         erde_zeichnen(110, 110, 40 - (int)(a * 20));
         rakete_zeichnen(150 + (int)(a * 200), 100 - (int)(a * 70), 1, 1, 0);
+        if (ztimer % 2 == 0) teilchen(140 + a * 200, 100 - a * 70, -0.5f, (zuff() - 0.5f) * 0.4f, zuf(2) ? P_GOLD + 6 : F_WEISS, 60, 3);
+        o_sternschnuppe(6);
         break;
     default: {  /* Abspann */
         static const char *const ABSPANN[] = {
@@ -500,13 +612,25 @@ static void outro_zeichnen(void)
         weltraum_hg(o_ms * 0.004f);
         for (i = 0; ABSPANN[i]; i++) {
             int y = y0 + i * 18;
-            if (y > BALKEN - 4 && y < BALKEN_U) text_mitte(y, ABSPANN[i], i == 0 ? F_GELB : i == 2 || i == 10 || i == 13 ? F_SCHNEE2 : F_WEISS, 1);
+            if (y > BALKEN - 30 && y < BALKEN_U + 30) {
+                text_mitte(y, ABSPANN[i], i == 0 ? F_GELB : i == 2 || i == 10 || i == 13 ? F_SCHNEE2 : F_WEISS, 1);
+                switch (i) {                /* kleine Bilder neben den Namen */
+                case 4: merle_kopf(290, y + 1, 1); break;
+                case 5: kosmo_zeichnen(30, y + 16, 1, 0, 0, 1); break;
+                case 6: rakete_zeichnen(284, y + 8, 1, 0, 0); break;
+                case 7: luno_zeichnen(30, y + 16, 1, 0, 0, 1); break;
+                case 8: saturn_zeichnen(290, y + 8, 7, 1.0f, -1, 2); break;
+                case 16: bild(&D_HERZ, 240, y + 4); bild(&D_HERZ, 70, y + 4); break;
+                default: break;
+                }
+            }
         }
         if (y0 + i * 18 < 70) text_mitte(80, "Ende", F_GELB, 3);
         break;
     }
     }
     if (o_typ() != T_NAH_JUBEL && o_typ() != T_AUFSTIEG) teilchen_zeichnen();
+    o_kreisblende();
     /* Kinobalken und Untertitel */
     rechteck(0, 0, W, BALKEN, F_SCHWARZ);
     rechteck(0, BALKEN_U, W, H - BALKEN_U, F_SCHWARZ);
