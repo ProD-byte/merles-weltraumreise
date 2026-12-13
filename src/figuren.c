@@ -55,7 +55,13 @@ static void merle_kopf(int x, int y, int spiegel)
 static void glashelm(int cx, int cy, int r)
 {
     int i;
-    tab_ellipse(cx, cy, r - 1, r - 1, L_KALT, 5);
+    {   /* Glas nur am Rand leicht blaeulich, damit Merles Gesicht klar zu sehen bleibt */
+        int x, y;
+        for (y = -r; y <= r; y++) for (x = -r; x <= r; x++) {
+            int d = x * x + y * y;
+            if (d < r * r && d >= (r - 3) * (r - 3) && (unsigned)(cx + x) < W && (unsigned)(cy + y) < H) fb[(cy + y) * W + cx + x] = ltab[L_KALT][fb[(cy + y) * W + cx + x]];
+        }
+    }
     kreislinie(cx, cy, r, F_LINIE);
     kreislinie(cx, cy, r - 1, F_HELM);
     for (i = 0; i < 7; i++) { float a = 3.6f + i * 0.13f; px(cx + (int)(cosf(a) * (r - 3)), cy + (int)(sinf(a) * (r - 3)), F_WEISS); }
@@ -360,8 +366,7 @@ static void kosmo_zeichnen(int cx, int gy, int s, int mund, int redet, int winkt
     if (k == 1) mund_zeichnen(cx, ky + 5, mund, 0);
     else mund_zeichnen(cx, ky + 10, mund, 1);
     /* Licht, Glas und Antenne */
-    if (k == 1) tab_ellipse(cx, ky + k, r - 3 * k, r - 3 * k, L_KALT, 4);
-    else {                  /* gross: kein Punktraster ueber dem Gesicht, nur ein sauberer Glanzbogen auf dem Glas */
+    {                  /* gross: kein Punktraster ueber dem Gesicht, nur ein sauberer Glanzbogen auf dem Glas */
         int i;
         for (i = 0; i < 9; i++) { float w = 3.5f + i * 0.09f; px(cx + (int)(cosf(w) * (r - 4 * k)), ky + k + (int)(sinf(w) * (r - 4 * k)), F_WEISS); px(cx + (int)(cosf(w) * (r - 4 * k - 1)), ky + k + (int)(sinf(w) * (r - 4 * k - 1)), F_WEISS); }
     }

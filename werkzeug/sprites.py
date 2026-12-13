@@ -44,14 +44,14 @@ KOPF = [
     "....kHHHHHHHHHHHk...",
     "...kHHHHHHHHHHHHHk..",
     "...kHHHHHHHHHHHHHk..",
-    "..kHHHHHHHHSHHSHHHk.",
-    "..kHHHHHHSSSSSSSSHk.",
-    "..kHHHhHSSSSSSESSSk.",
+    "..kHHHHHHHHHSSHHHHk.",
+    "..kHHHHHHHSSSSSSHHk.",
+    "..kHHHhHSSSSSSESHSk.",
     "..kHHHhHSSSSSSESSSk.",
     "..kHHHhHSSSSbSSSSbk.",
-    "..kHHhHHhSSSSSSmmSk.",
-    "..kHHhHHhkSSSSSSSk..",
-    "..kHHhHHhhkkSSSkk...",
+    "..kHoHoHoSSSSSSmmSk.",
+    "..koHooHokSSSSSSSk..",
+    "..kooooookkkSSSkk...",
 ]
 JACKE = [
     "..kHhHHJJJJJJJJk....",
@@ -131,8 +131,8 @@ DUCK = [
 KOPF_AUTSCH = list(KOPF)
 KOPF_AUTSCH[8] = "..kHHHhHSSSSSkkkSSk."
 KOPF_AUTSCH[9] = "..kHHHhHSSSSSSSSSSk."
-KOPF_AUTSCH[11] = "..kHHhHHhSSSSSSkmSk."
-KOPF_AUTSCH[12] = "..kHHhHHhkSSSSSkSk.."
+KOPF_AUTSCH[11] = "..kHoHoHoSSSSSSkmSk."
+KOPF_AUTSCH[12] = "..koHooHokSSSSSkSk.."
 # Winken (Titel/Ziel): von vorn waere viel Arbeit -> seitlich mit hochgerissenem Arm
 JACKE_WINK = [
     "..kHhHHJJJJJJJJk.kSk",
@@ -149,6 +149,10 @@ JACKE_WINK = [
 def pad(rows, w=21):
     return [r.ljust(w, '.') for r in rows]
 
+def helle_spitzen(rows):
+    """Haare ueber der Schulter: Spitzen heller (wie auf dem Foto)"""
+    return [r.replace('H', 'o').replace('h', 'H') if i < 4 else r for i, r in enumerate(rows)]
+JACKE, JACKE_SPRUNG, JACKE_WINK = helle_spitzen(JACKE), helle_spitzen(JACKE_SPRUNG), helle_spitzen(JACKE_WINK)
 MERLE = {
     'lauf1': pad(KOPF + JACKE + BEINE1),
     'lauf2': pad(KOPF + JACKE + BEINE2),
