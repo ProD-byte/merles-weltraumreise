@@ -8,7 +8,7 @@ Titel: **„Merles Weltraumreise“** – wer hat die Saturnringe geklaut?
 **Märchenanfang (Erzähler):** Es war einmal ein Planet mit wunderschönen, glitzernden Ringen: der Saturn.
 Doch eines Nachts waren die Ringe weg! Nur eine Spur aus glitzernden Eisbrocken führte durch den Weltraum …
 
-**Knopf** (der Schneemann aus Teil 1) ist jetzt **Raumfahrer Knopf**: Schneemann im Raumanzug mit Glashelm,
+**Kapitän Orion** ist ein richtiger Astronaut (weißer Raumanzug, Helm mit goldener Sonnenblende),
 er leitet die Reise von seiner Sternwarte aus und erzählt. Saturn hat ihn per Funk um Hilfe gerufen.
 Merle soll herausfinden, **wer die Ringe geklaut hat und warum**.
 
@@ -75,7 +75,7 @@ Falsche Antworten kosten nichts, Kosmo sagt „Fast! Probier's nochmal!“.
 ## Figuren (eigene Pixel-Grafik)
 
 - **Merle** – mit Ballon-Korb, im Raumanzug mit Glashelm (Haare sichtbar), mit Rakete
-- **Raumfahrer Knopf** – Schneemann mit Glashelm, Karottennase, Funkgerät
+- **Kapitän Orion** – Astronaut im weißen Raumanzug, Helm mit Visier, Funkgerät
 - **Kosmo** – kleiner Raumfahrer mit großem Helm und Antenne
 - **Saturn** – Planet mit Gesicht (traurig ohne Ringe, strahlend mit Ringen)
 - **Luno** – kleiner weißer Mondhase mit langen Ohren
@@ -89,7 +89,7 @@ Falsche Antworten kosten nichts, Kosmo sagt „Fast! Probier's nochmal!“.
 - PC-Vorschau mit Autopilot (pcshot) für Testbilder, Autopilot spielt auch alle Rätsel
 - Musik: alles selbst komponiert (11 Stücke: Titel, je Etappe, Station, Höhle, Party, Erzähler), passend zum Weltraum
 - Geräusche aus dem Netz, alle CC0: Kenney „Sci-Fi Sounds“ (Düse, Raketenstart, Funk, Kraftfeld …) und Kenney-Geräusche aus Teil 1
-- Sprache: `werkzeug/sprecher.py` wie in Teil 1 – du sprichst Erzähler, Knopf, Kosmo, Saturn und Luno ein
+- Sprache: `werkzeug/sprecher.py` wie in Teil 1 – du sprichst Erzähler, Orion, Kosmo, Saturn und Luno ein
 - Speicherstand, Bestenliste, Stufen, „Weiter“ wie Teil 1
 - Dave-Box-Paket `MERLE2.ZIP` mit `DAVEBOX/` (vorne, hinten, bild1–4, info.json, ANLEITUNG, LOESUNG)
 - Programm: `MERLE2.EXE`, Ordner `D:\Projekte\DOS-Spiel-Merle-2`

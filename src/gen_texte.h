@@ -1,12 +1,12 @@
 /* erzeugt von werkzeug/texte.py - nicht von Hand aendern */
 enum { SZ_MAERCHEN, SZ_ANFANG, SZ_BALLON, SZ_WOLKEN, SZ_RAKETE, SZ_WELTALL, SZ_SATURN, SZ_LANDUNG, SZ_MOND, SZ_HOEHLE, SZ_RUECKGABE, SZ_PARTY, SZ_SCHLUSS, SZ_SPUR_PFOTEN, SZ_COUNTDOWN, SZ_SPUR_MOEHRE, SZ_SPUR_MOND, SZ_RECHNEN, SZ_WORT, SZ_PUZZLE, SZ_STERNBILD, SZ_LESEN, SZ_SCHATTEN, SZ_MALEN, SZ_RICHTIG, SZ_FALSCH, SZ_MUT_START, SZ_MUT_AUTSCH, SZ_MUT_SUPER, SZ_MUT_HAELFTE, SZ_MUT_FAST, SZ_LANDUNG_HOPPLA, SZ_LANDUNG_GUT, SZ_ANZAHL };
-enum { WER_KNOPF, WER_KOSMO, WER_SATURN, WER_LUNO, WER_ERZAEHLER };
+enum { WER_ORION, WER_KOSMO, WER_SATURN, WER_LUNO, WER_ERZAEHLER };
 typedef struct { int nr, wer, szene; const char *text; } Satz;
 static const Satz saetze[] = {
     {1, 4, SZ_MAERCHEN, "Es war einmal, weit draußen im Weltall, ein wunderschöner Planet mit glitzernden Ringen: der Saturn."},
     {2, 4, SZ_MAERCHEN, "Jede Nacht funkelten seine Ringe, und alle Sterne freuten sich darüber."},
     {3, 4, SZ_MAERCHEN, "Doch eines Nachts - husch! - waren die Ringe verschwunden. Nur eine Spur aus glitzernden Eisbröckchen blieb zurück ..."},
-    {4, 0, SZ_ANFANG, "Hallo Merle! Erkennst du mich? Ich bin Knopf, der Schneemann. Heute bin ich Raumfahrer!"},
+    {4, 0, SZ_ANFANG, "Hallo Merle! Ich bin Kapitän Orion, Astronaut und Chef der Sternwarte."},
     {5, 0, SZ_ANFANG, "Gerade hat mich der Saturn angefunkt. Hör mal!"},
     {6, 2, SZ_ANFANG, "Hilfe! Jemand hat meine Ringe gestohlen! Ohne sie bin ich so traurig und kahl."},
     {7, 0, SZ_ANFANG, "Merle, du musst herausfinden, wer die Ringe genommen hat - und warum."},

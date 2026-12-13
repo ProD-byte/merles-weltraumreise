@@ -1,22 +1,13 @@
 /* Merles Weltraumreise – Figuren und Dinge (wird in spiel.c eingebunden).
    Fast alles wird aus Kreisen, Ellipsen und Linien gemalt; Merle selbst kommt aus den Pixelbildern von Teil 1. */
+static void wolke_zeichnen(int cx, int cy, int w, int dunkel);
+static void blitz_zeichnen(int x, int y);
+static void erde_zeichnen(int cx, int cy, int r);
+static void sonne_zeichnen(int cx, int cy, int r);
+static void moehre_zeichnen(int cx, int cy);
 
 /* dunkler Schatten unter Figuren: Pixel durch dunklere Farbe ersetzen */
-static void schatten_ellipse(int cx, int cy, int rx, int ry)
-{
-    int x, y;
-    for (y = -ry; y <= ry; y++)
-        for (x = -rx; x <= rx; x++)
-            if (x * x * ry * ry + y * y * rx * rx <= rx * rx * ry * ry) {
-                int xx = cx + x, yy = cy + y, c;
-                if ((unsigned)xx >= W || (unsigned)yy >= H) continue;
-                c = fb[yy * W + xx];
-                if (c >= P_MOND && c < P_MOND + 16) c = c - 4 < P_MOND ? P_MOND : c - 4;
-                else if (c >= P_HUEGEL && c < P_HUEGEL + 8) c = c - 3 < P_HUEGEL ? P_HUEGEL : c - 3;
-                else continue;
-                fb[yy * W + xx] = (unsigned char)c;
-            }
-}
+static void schatten_ellipse(int cx, int cy, int rx, int ry) { schatten_weich(cx, cy, rx, ry); }
 
 /* Mundformen 0..5 (0 zu/laecheln, 1 leicht offen, 2 A, 3 O, 4 E, 5 S); gross: 0 klein, 1 gross */
 static void mund_zeichnen(int mx, int my, int m, int gross)
@@ -63,10 +54,13 @@ static void merle_kopf(int x, int y, int spiegel)
 /* Glashelm um einen Kopf (Mittelpunkt, Radius) */
 static void glashelm(int cx, int cy, int r)
 {
+    int i;
+    tab_ellipse(cx, cy, r - 1, r - 1, L_KALT, 5);
     kreislinie(cx, cy, r, F_LINIE);
     kreislinie(cx, cy, r - 1, F_HELM);
-    px(cx - r / 2, cy - r / 2 - 1, F_WEISS); px(cx - r / 2 - 1, cy - r / 2, F_WEISS); px(cx - r / 2 + 1, cy - r / 2 - 2, F_WEISS);
-    px(cx - r / 2 - 2, cy - r / 2 + 2, F_WEISS);
+    for (i = 0; i < 7; i++) { float a = 3.6f + i * 0.13f; px(cx + (int)(cosf(a) * (r - 3)), cy + (int)(sinf(a) * (r - 3)), F_WEISS); }
+    px(cx - r / 2 + 1, cy - r / 2 + 3, F_WEISS);
+    px(cx + r / 2, cy + r / 2, F_HELM2); px(cx + r / 2 + 1, cy + r / 2 - 1, F_HELM2);
 }
 /* Merle im Raumanzug, zu Fuss; art 0/1 laufen, 2 springen, 3 autsch, 4 winken; fussy = Fussunterkante */
 static void merle_astronaut(int x, int fussy, int art, int spiegel)
@@ -83,32 +77,46 @@ static void merle_astronaut(int x, int fussy, int art, int spiegel)
 /* ---------- Ballon mit Merle und Kosmo im Korb ---------- */
 static void ballon_zeichnen(int cx, int cy, int flamme, int wackel)
 {
-    static const int streifen[6] = {F_ROT, F_GELB, F_ROT, F_GELB, F_ROT, F_GELB};
     int y, ky = cy + 40;                     /* Korb-Oberkante */
     /* Seile */
     linie(cx - 18, cy + 14, cx - 9, ky, F_HOLZ2); linie(cx + 18, cy + 14, cx + 9, ky, F_HOLZ2);
     linie(cx - 6, cy + 24, cx - 4, ky, F_HOLZ2); linie(cx + 6, cy + 24, cx + 4, ky, F_HOLZ2);
-    /* Huelle: Kugel, unten spitz zulaufend, senkrechte Streifen */
-    for (y = -26; y <= 26; y++) {
-        float t = 1.0f - (float)(y * y) / (26.0f * 26.0f);
-        int w = y < 12 ? (int)(23 * sqrtf(t > 0 ? t : 0)) : (int)(23 * sqrtf(t > 0 ? t : 0)) - (y - 12) / 2, x;
-        if (y > 22) w = 6 - (y - 22);
-        if (w < 2) w = 2;
+    /* Huelle: runde Kugel (r 24), unten weich zum Brennerring zulaufend, gewoelbte Bahnen */
+    for (y = -25; y <= 27; y++) {
+        int w, x;
+        if (y <= 10) w = (int)(sqrtf((float)(24 * 24 - (y + 1) * (y + 1) > 0 ? 24 * 24 - (y + 1) * (y + 1) : 0)) + 0.5f);
+        else { float t = (y - 10) / 17.0f; int w10 = (int)(sqrtf(24.0f * 24 - 121) + 0.5f); w = (int)(w10 + (6 - w10) * t * t * (3 - 2 * t) * 0.5f + (6 - w10) * t * 0.5f); }
+        if (w < 1) continue;
         for (x = -w; x <= w; x++) {
-            int sx = (x + w) * 6 / (2 * w + 1), c = streifen[sx];
-            if (x == -w || x == w) c = F_LINIE;
-            else if (x < -w / 2 && y < 0 && c == F_GELB) c = F_WEISS;
+            float u = (float)x / (w + 0.5f);
+            int bahn = (int)((asinf(u) / 3.1416f + 0.5f) * 7.999f), c;
+            c = bahn & 1 ? F_GELB : F_ROT;
+            if (bahn == 3 || bahn == 4) c = bahn == 3 ? F_WEISS : F_ROT;
+            if (x == -w || x == w || y == -25) c = F_LINIE;
             px(cx + x, cy + y, c);
         }
-        if (y == -26) rechteck(cx - 4, cy - 27, 9, 1, F_LINIE);
     }
-    rechteck(cx - 9, cy - 4, 2, 2, F_WEISS);
+    for (y = -24; y <= 26; y += 1) {   /* Naehte der Bahnen als feine Linien */
+        int x;
+        for (x = -3; x <= 3; x++) {
+            int w = y <= 10 ? (int)sqrtf((float)(24 * 24 - (y + 1) * (y + 1))) : 0, xx;
+            if (!w || x == 0) continue;
+            xx = (int)(w * sinf(x * 3.1416f / 8.0f));
+            if ((y & 1) == 0 && abs(xx) < w) px(cx + xx, cy + y, x < 0 ? P_ROT + 1 : P_ROT + 2);
+        }
+    }
+    ellipse_licht(cx, cy, 25, 28);
+    for (y = 0; y < 5; y++) px(cx - 12 + y, cy - 15 - y, F_WEISS);               /* Glanz */
+    px(cx - 13, cy - 12, F_WEISS); px(cx - 14, cy - 10, F_WEISS);
     rechteck(cx - 6, cy + 26, 13, 3, F_HOLZ2);
-    /* Flamme */
+    /* Brenner mit Flamme und Schein */
+    rechteck(cx - 3, cy + 30, 7, 3, F_GRAU2);
     if (flamme) {
-        int h = 5 + (int)(tick_nr % 4);
-        fellipse(cx, cy + 32 - h / 2, 3, h / 2 + 1, P_FEUER + 6);
-        fellipse(cx, cy + 32 - h / 3, 2, h / 3 + 1, P_FEUER + 14);
+        int h = 7 + (int)(tick_nr % 4);
+        leuchten(cx, cy + 22, 22, L_WARM, 1);
+        fellipse(cx, cy + 30 - h / 2, 4, h / 2 + 1, P_FEUER + 5);
+        fellipse(cx, cy + 30 - h / 3, 3, h / 3 + 1, P_FEUER + 11);
+        fellipse(cx, cy + 30 - h / 4, 1, h / 4 + 1, P_FEUER + 15);
     }
     /* Merle und Kosmo schauen aus dem Korb */
     merle_kopf(cx - 14, ky - 11 + wackel, 0);
@@ -119,12 +127,16 @@ static void ballon_zeichnen(int cx, int cy, int flamme, int wackel)
         px(kx, kyy - 1, F_WEISS); px(kx + 3, kyy - 1, F_WEISS);
         vlinie(kx, kyy - 9, kyy - 6, F_ANZUG2); px(kx, kyy - 10, (tick_nr / 15) & 1 ? F_ROT : F_ORANGE);
         kreislinie(kx, kyy, 6, F_LINIE);
+        kugel_licht(kx, kyy, 6, 0);
     }
-    /* Korb */
-    rechteck(cx - 12, ky, 25, 12, F_LINIE);
-    rechteck(cx - 11, ky + 1, 23, 10, F_HOLZ);
-    for (y = 0; y < 5; y++) rechteck(cx - 11, ky + 2 + y * 2, 23, 1, (y & 1) ? F_HOLZ2 : F_HELLBRAUN);
-    rechteck(cx - 13, ky, 27, 2, F_HOLZ2);
+    /* Korb aus Weide */
+    rechteck(cx - 12, ky, 25, 13, F_LINIE);
+    for (y = 0; y < 11; y++) {
+        int x;
+        for (x = 0; x < 23; x++) px(cx - 11 + x, ky + 1 + y, ((x + (y / 2 & 1) * 2) & 3) < 2 ? F_HOLZ : F_HELLBRAUN);
+    }
+    zylinder_licht(cx - 11, ky + 1, 23, 11, 1);
+    rechteck(cx - 13, ky, 27, 2, F_HOLZ2); rechteck(cx - 13, ky, 27, 1, F_HELLBRAUN);
 }
 
 /* ---------- Rakete ----------
@@ -140,97 +152,147 @@ static void rk_px(int u, int v, int c)          /* u: entlang der Flugrichtung, 
         }
 }
 static void rk_feld(int u0, int u1, int v0, int v1, int c) { int u, v; for (u = u0; u <= u1; u++) for (v = v0; v <= v1; v++) rk_px(u, v, c); }
+static int rk_licht(int v, int b, int c)   /* Zylinderlicht quer zur Flugrichtung */
+{
+    int q = b ? v * 8 / (b + 1) : 0;
+    if (q <= -6) return ltab[L_HELL2][c];
+    if (q <= -3) return ltab[L_HELL][c];
+    if (q >= 6) return ltab[L_DUNKEL2][c];
+    if (q >= 2) return ltab[L_DUNKEL][c];
+    return c;
+}
 static void rakete_zeichnen(int cx, int cy, int richtung, int flamme, int gross)
 {
     int u, v;
+    licht_pruefen();
     rk_cx = cx; rk_cy = cy; rk_dir = richtung; rk_s = gross ? 2 : 1;
-    /* Flamme */
+    /* Flamme mit Schein */
     if (flamme) {
-        int l = 8 + (int)(tick_nr % 5) + (flamme > 1 ? 6 : 0);
+        int l = 9 + (int)(tick_nr % 5) + (flamme > 1 ? 7 : 0), gx = richtung ? cx - 22 * rk_s : cx, gy = richtung ? cy : cy + 22 * rk_s;
+        leuchten(gx, gy, (14 + l) * rk_s, L_WARM, 1);
         for (u = 0; u < l; u++) {
-            int b = 4 - u * 4 / l;
-            for (v = -b; v <= b; v++) rk_px(-15 - u, v, u < 3 ? P_FEUER + 15 : (abs(v) < b - 1 ? P_FEUER + 12 - u / 3 : P_FEUER + 4));
+            int b = 4 - u * 4 / l + ((tick_nr + u) & 1 && u > 3);
+            for (v = -b; v <= b; v++) {
+                int k = abs(v) * 16 / (b + 1) + u * 10 / l;
+                rk_px(-15 - u, v, u < 2 ? P_FEUER + 15 : k < 6 ? P_FEUER + 14 - u / 3 : k < 12 ? P_FEUER + 10 - u / 3 : P_FEUER + 4);
+            }
+        }
+        if ((tick_nr & 3) == 0) {
+            float ax = richtung ? (float)(gx - l * rk_s) : (float)gx + zuf(5) - 2, ay = richtung ? (float)gy + zuf(5) - 2 : (float)(gy + l * rk_s);
+            teilchen(ax, ay, richtung ? -0.8f - zuff() : (zuff() - 0.5f) * 0.4f, richtung ? (zuff() - 0.5f) * 0.4f : 0.6f + zuff() * 0.5f, P_WOLKE + 6 + zuf(6), 30 + zuf(20), 1);
         }
     }
     /* Flossen */
-    for (u = -15; u <= -6; u++) {
-        int b = 9 + (-6 - u) / 3 * 0 + (u < -10 ? 2 : (u + 10 > 0 ? -(u + 10) / 2 : 0));
-        for (v = 5; v <= b; v++) { rk_px(u, v, F_ROT); rk_px(u, -v, F_ROT); }
+    for (u = -16; u <= -5; u++) {
+        int b = 10 + (u < -11 ? 2 : (u + 11 > 0 ? -(u + 11) / 2 : 0)), c;
+        for (v = 5; v <= b; v++) {
+            c = v == b || u == -16 ? F_LINIE : F_ROT;
+            rk_px(u, v, c == F_LINIE ? c : ltab[L_DUNKEL][c]); rk_px(u, -v, c == F_LINIE ? c : ltab[L_HELL][c]);
+        }
     }
-    rk_feld(-15, -15, -10, 10, F_LINIE);
+    rk_feld(-16, -16, -11, 11, F_LINIE);
     /* Rumpf */
-    for (u = -14; u <= 12; u++) {
-        int b = u < 6 ? 5 : 5 - (u - 5) * 5 / 8;
+    for (u = -15; u <= 13; u++) {
+        int b = u < 6 ? 5 : 5 - (u - 5) * 5 / 9;
         for (v = -b; v <= b; v++) {
-            int c = abs(v) == b ? F_LINIE : (v < -2 ? F_ANZUG2 : F_ANZUG);
-            if (u > 6) c = abs(v) == b ? F_LINIE : F_ROT;
-            if (u == -12 || u == -11) c = abs(v) == b ? F_LINIE : F_ROT;
+            int c = F_WEISS;
+            if (u > 6) c = F_ROT;
+            if (u == -13 || u == -12) c = F_ROT;
+            if (u == 0 || u == -7) c = F_GRAU;                           /* Blechnaehte */
+            if (abs(v) == b) c = F_LINIE;
+            else c = rk_licht(v, b, c);
             rk_px(u, v, c);
         }
     }
-    rk_px(13, 0, F_LINIE); rk_px(14, 0, F_LINIE);
+    rk_px(14, 0, F_LINIE); rk_px(15, 0, F_LINIE);
+    rk_px(-15, -6, F_GRAU2); rk_px(-15, 6, F_GRAU2);                     /* Duese */
     /* Fenster mit Merle */
-    for (u = -4; u <= 4; u++) for (v = -4; v <= 4; v++) if (u * u + v * v <= 16) rk_px(u - 1, v, u * u + v * v >= 12 ? F_LINIE : F_HELM2);
+    for (u = -4; u <= 4; u++) for (v = -4; v <= 4; v++) if (u * u + v * v <= 17) rk_px(u - 1, v, u * u + v * v >= 12 ? (u * u + v * v >= 15 ? F_LINIE : F_GRAU) : F_HELM2);
     rk_px(0, -1, F_HAUT); rk_px(-1, -1, F_HAUT); rk_px(0, 0, F_HAUT); rk_px(-1, 0, F_HAUT); rk_px(-2, 0, F_HAUT); rk_px(-2, -1, F_HAUT);
     rk_px(1, -1, F_HAAR); rk_px(1, 0, F_HAAR); rk_px(1, 1, F_HAAR); rk_px(0, 1, F_HAAR); rk_px(-1, 1, F_HAAR); rk_px(-2, 1, F_HAAR);
     rk_px(2, -1, F_HAAR); rk_px(2, 0, F_HAAR);
-    rk_px(1, -2, F_WEISS);
-    /* Nieten */
-    rk_px(-8, -3, F_GRAU); rk_px(-8, 3, F_GRAU);
+    rk_px(1, -2, F_WEISS); rk_px(2, -2, F_WEISS);
+    /* Nieten und Streifen */
+    rk_px(-9, -3, F_GRAU2); rk_px(-9, 3, F_GRAU2); rk_px(5, -3, F_GRAU2); rk_px(5, 3, F_GRAU2);
+    rk_px(-5, -4, F_BLAU); rk_px(-5, 4, F_BLAU);
 }
 
-/* ---------- Knopf der Schneemann, jetzt Raumfahrer ---------- */
-static void schneekugel(int cx, int cy, int r)
+/* ---------- Kapitaen Orion ---------- */
+/* Anzugteil: Rechteck mit Zylinderlicht */
+static void anzugteil(int x, int y, int w, int h, int c, int senkrecht)
 {
-    fkreis(cx, cy, r + 1, F_LINIE);
-    fkreis(cx, cy, r, F_SCHNEE3);
-    fkreis(cx - 2, cy - 2, r - 2, F_SCHNEE2);
-    fkreis(cx - 4, cy - 4, r - 6, F_WEISS);
+    rechteck(x - 1, y - 1, w + 2, h + 2, F_LINIE);
+    rechteck(x, y, w, h, c);
+    zylinder_licht(x, y, w, h, senkrecht);
 }
+/* Kapitaen Orion: ein richtiger Astronaut (gy = Fussunterkante, ca. 120 Pixel gross) */
 static void knopf_zeichnen(int cx, int gy, int mund, int redet, int jubel)
 {
     float t = (float)tick_nr;
-    float atem = sinf(t * 0.05f) * 1.2f;
+    float atem = sinf(t * 0.05f) * 1.0f;
     int hopp = jubel ? (int)fabsf(sinf(t * 0.12f) * 6) : 0;
-    int y1 = gy - 24 - hopp, y2 = gy - 56 + (int)atem - hopp, y3 = gy - 84 + (int)(atem * 1.3f) - hopp;
-    int blink = (tick_nr % 190) < 7, i;
-    float arm = redet ? sinf(t * 0.12f) * 0.4f : sinf(t * 0.03f) * 0.1f;
+    int hy = gy - 100 + (int)atem - hopp, ty = gy - 78 - hopp, blink = (tick_nr % 190) < 7, i;
+    float arm = redet ? sinf(t * 0.12f) * 0.45f : sinf(t * 0.03f) * 0.08f;
+    /* Rucksack */
+    anzugteil(cx - 22, ty - 4, 44, 34, F_GRAU, 1);
+    /* Beine und Stiefel */
+    anzugteil(cx - 15, ty + 34, 13, 34 + hopp, F_WEISS, 1);
+    anzugteil(cx + 2, ty + 34, 13, 34 + hopp, F_WEISS, 1);
+    rechteck(cx - 15, ty + 48, 13, 4, F_GRAU); rechteck(cx + 2, ty + 48, 13, 4, F_GRAU);    /* Knie */
+    anzugteil(cx - 17, gy - 9, 16, 9, F_GRAU2, 0); anzugteil(cx + 1, gy - 9, 16, 9, F_GRAU2, 0);
+    rechteck(cx - 17, gy - 2, 16, 2, F_LINIE); rechteck(cx + 1, gy - 2, 16, 2, F_LINIE);
+    /* Rumpf */
+    anzugteil(cx - 18, ty, 36, 38, F_WEISS, 1);
+    rechteck(cx - 18, ty + 28, 36, 4, F_BLAU); rechteck(cx - 3, ty + 28, 6, 4, F_GRAU);        /* Guertel */
+    rechteck(cx - 10, ty + 8, 20, 12, F_LINIE); rechteck(cx - 9, ty + 9, 18, 10, F_GRAU2);    /* Steuerkasten */
+    for (i = 0; i < 4; i++) px(cx - 7 + i * 4, ty + 12, ((tick_nr / 12) + i) % 4 == 0 ? F_HELLGRUEN : i & 1 ? F_ROT : F_GELB);
+    rechteck(cx - 7, ty + 15, 14, 2, F_HELM2);
+    fkreis(cx - 12, ty + 4, 3, F_BLAU); px(cx - 12, ty + 4, F_WEISS); px(cx - 13, ty + 3, F_ROT);  /* Abzeichen */
+    rechteck(cx + 8, ty + 3, 6, 4, F_ROT); rechteck(cx + 8, ty + 3, 3, 2, F_BLAU);             /* Flagge */
     /* Arme mit Handschuhen */
     {
-        float al = 3.5f - arm, ar = -0.4f + arm * 1.2f;
-        int lx = cx - 18 + (int)(cosf(al) * 26), ly = y2 - 4 + (int)(sinf(al) * 26);
-        int rx = cx + 18 + (int)(cosf(ar) * 26), ry = y2 - 4 + (int)(sinf(ar) * 26);
-        if (jubel) { lx = cx - 30; ly = y2 - 30; rx = cx + 30; ry = y2 - 30; }
-        dlinie(cx - 18, y2 - 4, lx, ly, F_HOLZ2); dlinie(cx + 18, y2 - 4, rx, ry, F_HOLZ2);
-        fkreis(lx, ly, 3, F_ORANGE); fkreis(rx, ry, 3, F_ORANGE);
+        float al = 2.0f - arm, ar = 1.1f + arm * 1.2f;
+        int lx = cx - 19 + (int)(cosf(al) * 30), ly = ty + 4 + (int)(sinf(al) * 30);
+        int rx = cx + 19 + (int)(cosf(ar) * 30), ry = ty + 4 + (int)(sinf(ar) * 30);
+        int k;
+        if (jubel) { lx = cx - 30; ly = ty - 26; rx = cx + 30; ry = ty - 26; }
+        for (k = -4; k <= 4; k++) { linie(cx - 19 + k / 2, ty + 4 + k, lx + k / 2, ly + k / 3, k == -4 || k == 4 ? F_LINIE : k < 0 ? F_WEISS : F_SCHNEE3); }
+        for (k = -4; k <= 4; k++) { linie(cx + 19 + k / 2, ty + 4 + k, rx + k / 2, ry + k / 3, k == -4 || k == 4 ? F_LINIE : k < 0 ? F_WEISS : F_SCHNEE3); }
+        fkreis(lx, ly, 5, F_LINIE); fkreis(lx, ly, 4, F_GRAU2); kugel_licht(lx, ly, 4, 0);
+        fkreis(rx, ry, 5, F_LINIE); fkreis(rx, ry, 4, F_GRAU2); kugel_licht(rx, ry, 4, 0);
     }
-    /* Sauerstoff-Rucksack */
-    rechteck(cx + 14, y2 - 18, 12, 26, F_LINIE);
-    rechteck(cx + 15, y2 - 17, 10, 24, F_ANZUG2);
-    schneekugel(cx, y1, 25);
-    schneekugel(cx, y2, 19);
-    /* Guertel mit Funkgeraet */
-    rechteck(cx - 19, y2 + 10, 38, 4, F_ANZUG2);
-    rechteck(cx - 5, y2 + 8, 10, 7, F_LINIE); rechteck(cx - 4, y2 + 9, 8, 5, F_GRAU2);
-    px(cx - 2, y2 + 10, (tick_nr / 20) & 1 ? F_HELLGRUEN : F_GRUEN2); px(cx + 1, y2 + 10, F_ROT);
-    for (i = 0; i < 2; i++) fkreis(cx, y2 - 8 + i * 9, 2, F_LINIE);
-    schneekugel(cx, y3, 16);
-    /* Augen */
+    /* Helmring */
+    rechteck(cx - 14, hy + 18, 28, 5, F_LINIE); rechteck(cx - 13, hy + 19, 26, 3, F_GRAU2); rechteck(cx - 13, hy + 19, 26, 1, F_WEISS);
+    /* Helm: weisse Schale mit grossem Visier */
+    fkreis(cx, hy, 22, F_LINIE);
+    fkreis(cx, hy, 21, F_WEISS);
+    kugel_licht(cx, hy, 21, 0);
+    oval(cx + 1, hy + 2, 16, 14, F_LINIE, F_HELM2);
+    /* Gesicht hinter dem Visier */
+    fellipse(cx + 1, hy + 4, 11, 12, F_HAUT);
+    ellipse_licht(cx + 1, hy + 4, 11, 12);
+    fellipse(cx + 1, hy - 7, 11, 4, F_HAAR2); rechteck(cx - 9, hy - 7, 4, 6, F_HAAR2); rechteck(cx + 8, hy - 7, 3, 5, F_HAAR2);
     {
-        int ey = y3 - 4;
-        if (blink) { rechteck(cx - 8, ey, 4, 2, F_LINIE); rechteck(cx + 2, ey, 4, 2, F_LINIE); }
-        else { rechteck(cx - 8, ey - 2, 4, 6, F_LINIE); rechteck(cx + 2, ey - 2, 4, 6, F_LINIE); px(cx - 7, ey - 1, F_WEISS); px(cx + 3, ey - 1, F_WEISS); }
-        px(cx - 11, y3 + 3, F_ROSA); px(cx - 10, y3 + 3, F_ROSA); px(cx + 8, y3 + 3, F_ROSA); px(cx + 9, y3 + 3, F_ROSA);
+        int ey = hy + 1;
+        rechteck(cx - 6, ey - 4, 5, 1, F_HAAR2); rechteck(cx + 3, ey - 4, 5, 1, F_HAAR2);        /* Brauen */
+        if (blink) { rechteck(cx - 6, ey, 4, 1, F_LINIE); rechteck(cx + 4, ey, 4, 1, F_LINIE); }
+        else { rechteck(cx - 6, ey - 2, 4, 4, F_WEISS); rechteck(cx + 4, ey - 2, 4, 4, F_WEISS);
+               rechteck(cx - 5, ey - 1, 2, 3, F_LINIE); rechteck(cx + 5, ey - 1, 2, 3, F_LINIE); px(cx - 5, ey - 1, F_WEISS); px(cx + 5, ey - 1, F_WEISS); }
+        px(cx + 1, ey + 3, F_HAUT2); px(cx + 2, ey + 4, F_HAUT2); px(cx, ey + 4, F_HAUT2);    /* Nase */
+        px(cx - 7, ey + 5, F_WANGE); px(cx + 9, ey + 5, F_WANGE);
+        mund_zeichnen(cx + 1, ey + 9, mund, 0);
+        if (mund == 0) { rechteck(cx - 2, ey + 9, 7, 1, F_LINIE); px(cx - 3, ey + 8, F_LINIE); px(cx + 5, ey + 8, F_LINIE); }
     }
-    /* Karottennase */
-    for (i = 0; i < 10; i++) vlinie(cx - 2 - i, y3 - 1 + i / 5, y3 + 2 - i / 4, i < 3 ? F_ORANGE : F_KAROTTE);
-    mund_zeichnen(cx - 1, y3 + 8, mund, 1);
-    /* Glashelm mit Antenne */
-    glashelm(cx, y3 - 1, 22);
-    vlinie(cx + 12, y3 - 30, y3 - 19, F_ANZUG2);
-    fkreis(cx + 12, y3 - 31, 2, (tick_nr / 20) & 1 ? F_ROT : F_ORANGE);
-    rechteck(cx - 16, y3 + 16, 32, 4, F_ANZUG2);   /* Helmring */
-    rechteck(cx - 16, y3 + 16, 32, 1, F_ANZUG);
+    /* Glas mit Spiegelung, goldene Sonnenblende oben */
+    for (i = -15; i <= 15; i++) { int yy = hy + 2 - (int)(13 * sqrtf(1.0f - i * i / 256.0f)); px(cx + 1 + i, yy + 1, F_HELM); }
+    for (i = 0; i < 9; i++) { float a = 3.5f + i * 0.12f; px(cx + 1 + (int)(cosf(a) * 13), hy + 2 + (int)(sinf(a) * 11), F_WEISS); }
+    px(cx - 8, hy + 6, F_WEISS); px(cx - 9, hy + 4, F_WEISS);
+    for (i = -14; i <= 14; i++) { int yy = hy - 11 - (14 * 14 - i * i) / 40; rechteck(cx + 1 + i, yy, 1, 3, i < -6 ? P_GOLD + 7 : i < 4 ? P_GOLD + 5 : P_GOLD + 3); }
+    /* Lampe und Antenne */
+    rechteck(cx - 24, hy - 2, 5, 6, F_GRAU2); px(cx - 24, hy, F_GELB);
+    vlinie(cx + 18, hy - 24, hy - 14, F_GRAU2);
+    fkreis(cx + 18, hy - 25, 2, (tick_nr / 20) & 1 ? F_ROT : F_ORANGE);
+    if ((tick_nr / 20) & 1) leuchten(cx + 18, hy - 25, 7, L_WARM, 1);
 }
 
 /* ---------- Kosmo, der kleine Raumfahrer ---------- */
@@ -261,9 +323,11 @@ static void kosmo_zeichnen(int cx, int gy, int s, int mund, int redet, int winkt
         dlinie(cx + 8 * k, by - 9 * k, ax - 1, ay, F_ANZUG);
         fkreis(cx - 14 * k, by - 2 * k, 2 * k, F_ORANGE); fkreis(ax, ay, 2 * k, F_ORANGE);
     }
+    ellipse_licht(cx, by - 6 * k, 10 * k, 9 * k);
     /* Helm mit Gesicht */
     fkreis(cx, ky, r + 1, F_LINIE);
     fkreis(cx, ky, r, F_ANZUG);
+    kugel_licht(cx, ky, r, 0);
     fkreis(cx, ky + k, r - 3 * k, F_HELM2);
     fkreis(cx, ky + k, r - 4 * k, F_HAUT);
     rechteck(cx - 6 * k, ky - 6 * k, 12 * k, 3 * k, F_HAAR2);
@@ -272,8 +336,9 @@ static void kosmo_zeichnen(int cx, int gy, int s, int mund, int redet, int winkt
     px(cx - 5 * k, ky + 3 * k, F_WANGE); px(cx + 5 * k, ky + 3 * k, F_WANGE);
     if (k == 1) mund_zeichnen(cx, ky + 5, mund, 0);
     else mund_zeichnen(cx, ky + 10, mund, 1);
-    /* Glanz und Antenne */
-    px(cx - 6 * k, ky - 7 * k, F_WEISS); px(cx - 7 * k, ky - 6 * k, F_WEISS);
+    /* Licht, Glas und Antenne */
+    tab_ellipse(cx, ky + k, r - 3 * k, r - 3 * k, L_KALT, 4);
+    px(cx - 6 * k, ky - 7 * k, F_WEISS); px(cx - 7 * k, ky - 6 * k, F_WEISS); px(cx - 8 * k, ky - 4 * k, F_WEISS);
     vlinie(cx + 6 * k, ky - r - 6 * k, ky - r + k, F_ANZUG2);
     fkreis(cx + 6 * k, ky - r - 6 * k, k + 1, (tick_nr / 20) & 1 ? F_ROT : F_GELB);
 }
@@ -283,43 +348,63 @@ static void kosmo_zeichnen(int cx, int gy, int s, int mund, int redet, int winkt
    laune: 0 traurig, 1 normal, 2 froh; mund: Mundform beim Sprechen (-1 = keine Mundbewegung) */
 static void saturn_ring(int cx, int cy, int r, float ringe, int vorne)
 {
-    int y, x, a = r * 2, b = r / 2 + 1, ai = r + r / 4, bi = r / 3;
+    static const signed char band[16] = {0, 3, 5, 6, 4, 7, 9, 10, 8, -1, 11, 12, 10, 9, 6, 2};   /* -1 = Luecke */
+    int y, x, a = r * 2 + r / 6, b = a / 4 + 1, ai = r + r / 5;
     float grenze = -a + 2.0f * a * ringe;
     if (ringe <= 0.0f) return;
+    licht_pruefen();
     for (y = -b; y <= b; y++) {
         if (vorne && y < 0) continue;
         if (!vorne && y > 0) continue;
         for (x = -a; x <= a; x++) {
-            long d = (long)x * x * b * b + (long)y * y * a * a, di = (long)x * x * bi * bi + (long)y * y * ai * ai;
+            long d = (long)x * x * b * b + (long)y * y * a * a;
+            int t, k, c, xx = cx + x, yy = cy + y;
             if (d > (long)a * a * b * b) continue;
-            if (di < (long)ai * ai * bi * bi) continue;
             if (x > grenze) continue;
-            if (!vorne && x * x + y * y < r * r) continue;
-            {
-                int ring = (int)(sqrtf((float)d / (float)(b * b)) * 8 / a);
-                px(cx + x, cy + y, ring == 6 ? P_SATURN + 4 : P_EIS + 3 + (ring & 3) + ((x + y + (int)tick_nr / 6) % 23 == 0 ? 3 : 0));
-            }
+            if (!vorne && x * x + y * y * 16 < r * r && abs(x) < r) continue;     /* hinter dem Planeten */
+            t = (int)(sqrtf((float)d) / (float)b);                               /* 0..a */
+            if (t < ai) continue;
+            k = (t - ai) * 16 / (a - ai + 1);
+            if (k > 15) k = 15;
+            if (band[k] < 0) continue;
+            if (k < 2 && (int)BAYER(xx, yy) > 6) continue;                       /* innen zart */
+            c = band[k] < 6 ? P_SATURN + 6 + band[k] : P_EIS + band[k] - 6;
+            if (c > P_EIS + 7) c = P_EIS + 7;
+            if (x < -a / 2) c = ltab[L_HELL][c];
+            if (!vorne && x > 0 && x < r + r / 2) c = ltab[L_DUNKEL2][c];          /* Planetenschatten */
+            if ((x * 7 + y * 13 + (int)tick_nr / 5) % 61 == 0) c = F_WEISS;
+            if (abs(d - (long)a * a * b * b) < (long)a * b * 2) c = F_LINIE;
+            px(xx, yy, c);
         }
     }
 }
 static void saturn_zeichnen(int cx, int cy, int r, float ringe, int mund, int laune)
 {
-    int y;
+    int y, rr = r > KM_MAX ? KM_MAX : r, d = 2 * rr + 1;
+    const signed char *m;
+    licht_pruefen();
+    m = kugel_maske(rr);
     saturn_ring(cx, cy, r, ringe, 0);
     for (y = -r; y <= r; y++) {
         float t = 1.0f - (float)(y * y) / (float)(r * r);
-        int w = (int)(r * sqrtf(t > 0 ? t : 0) + 0.5f), x;
-        int band = ((y + r) * 10 / (2 * r + 1)) & 1;
+        int w = (int)(r * sqrtf(t > 0 ? t : 0) + 0.5f), x, yy = cy + y;
+        int bandv = 120 + (rausch(7, (y + r) * 96 / r, 4) - 128) * 3 / 2 + ((((y + r) * 12 / (2 * r + 1)) & 1) ? 40 : -10);
+        if ((unsigned)yy >= H) continue;
         for (x = -w; x <= w; x++) {
-            int licht = 11 - (x + w) * 2 / (2 * w + 1) * 2 - (abs(y) * 4 / (r + 1)) - (x > w / 2 ? 3 : 0);
-            int c = P_SATURN + licht + (band ? -2 : 1) - (laune == 0 && ringe < 0.5f ? 2 : 0);
-            if (c < P_SATURN) c = P_SATURN;
-            if (c > P_SATURN + 15) c = P_SATURN + 15;
-            px(cx + x, cy + y, x == -w || x == w ? F_LINIE : c);
+            int xx = cx + x, v = bandv + (rausch(x * 32 / (r + 1) + 300, (y + r) * 128 / r, 3) - 128) / 4, c, l = 0;
+            if ((unsigned)xx >= W) continue;
+            if (m) { int my = y * rr / r, mx = x * rr / r; l = m[(my + rr) * d + mx + rr]; if (l == -100) l = -2; }
+            v += l * 38 - (laune == 0 && ringe < 0.5f ? 30 : 0);
+            c = rampe(P_SATURN, 16, v, xx, yy);
+            if (x == -w || x == w) c = F_LINIE;
+            fb[yy * W + xx] = (unsigned char)c;
         }
     }
+    if (ringe > 0.0f)                                                     /* Schatten der Ringe auf dem Planeten */
+        for (y = r / 5; y < r / 5 + 3 + r / 20; y++) { int w = (int)(r * sqrtf(1.0f - (float)(y * y) / (r * r))); tab_zeile_raster(cy + y, cx - w + 1, cx - w + 1 + (int)(2 * w * ringe) - 2, ltab[L_DUNKEL], 10); }
     rechteck(cx - r / 2, cy - r - 1, r, 1, F_LINIE);
     rechteck(cx - r / 2, cy + r + 1, r, 1, F_LINIE);
+    if (r >= 14) leuchten(cx, cy, r + r / 4, L_WARM, 1);
     /* Gesicht */
     if (r >= 14) {
         int e = r / 3, ey = cy - r / 5, blink = (tick_nr % 220) < 8, k = r / 14;
@@ -329,11 +414,12 @@ static void saturn_zeichnen(int cx, int cy, int r, float ringe, int mund, int la
             fkreis(cx - e, ey, 2 * k + 1, F_WEISS); fkreis(cx + e, ey, 2 * k + 1, F_WEISS);
             fkreis(cx - e + (laune == 0 ? 0 : 1), ey + (laune == 0 ? 1 : 0), k + 1, F_LINIE);
             fkreis(cx + e + (laune == 0 ? 0 : 1), ey + (laune == 0 ? 1 : 0), k + 1, F_LINIE);
+            px(cx - e - k / 2, ey - k, F_WEISS); px(cx + e - k / 2, ey - k, F_WEISS);
         }
         if (laune == 0) {   /* traurige Brauen und Traene */
             linie(cx - e - 3 * k, ey - 3 * k - 1, cx - e + 2 * k, ey - 5 * k - 1, F_LINIE);
             linie(cx + e + 3 * k, ey - 3 * k - 1, cx + e - 2 * k, ey - 5 * k - 1, F_LINIE);
-            if ((tick_nr / 40) % 3 == 0) fellipse(cx - e - 2 * k, ey + 4 * k + (int)(tick_nr % 40) / 4, k, k + 1, F_HELM);
+            if ((tick_nr / 40) % 3 == 0) { int ty = ey + 4 * k + (int)(tick_nr % 40) / 4; fellipse(cx - e - 2 * k, ty, k, k + 1, F_HELM); px(cx - e - 2 * k, ty - k, F_WEISS); }
         }
         fkreis(cx - e - 3 * k, ey + 4 * k, k + 1, F_WANGE); fkreis(cx + e + 3 * k, ey + 4 * k, k + 1, F_WANGE);
         if (mund >= 0 && mund != 0) mund_zeichnen(cx, cy + r / 3, mund, r >= 30);
@@ -361,8 +447,10 @@ static void luno_zeichnen(int cx, int gy, int s, int mund, int redet, int froh)
     oval(cx - 6 * k, gy - 2 * k - hopp / 2, 5 * k, 2 * k, F_LINIE, F_WEISS);
     oval(cx + 6 * k, gy - 2 * k - hopp / 2, 5 * k, 2 * k, F_LINIE, F_WEISS);
     fkreis(cx - 11 * k, gy - 8 * k - hopp, 3 * k, F_WEISS);   /* Puschel */
+    ellipse_licht(cx, gy - 9 * k - hopp, 10 * k, 9 * k);
     /* Kopf */
     oval(cx, ky, 9 * k, 8 * k, F_LINIE, F_WEISS);
+    ellipse_licht(cx, ky, 9 * k, 8 * k);
     if (blink) { rechteck(cx - 4 * k, ky - k, 2 * k, k, F_LINIE); rechteck(cx + 2 * k, ky - k, 2 * k, k, F_LINIE); }
     else {
         fkreis(cx - 3 * k, ky - k, k + 1, F_LINIE); fkreis(cx + 3 * k, ky - k, k + 1, F_LINIE);
@@ -392,55 +480,62 @@ static void drache_zeichnen(int x, int y, int schnur_bis)
     for (i = 0; i < 4; i++) { int sx = x + w + (i & 1) * 2 - 1, sy = y + 12 + i * 5; linie(sx - 2, sy, sx + 2, sy + 2, i & 1 ? F_GELB : F_ROT); }
     if (schnur_bis > y) linie(x, y + 9, x - 20 + w, schnur_bis, F_SCHNEE3);
 }
-static void wolke_zeichnen(int cx, int cy, int w, int dunkel)
+static Spr ast_spr[24];
+static void male_asteroid(int cx, int cy, int r)
 {
-    int c1 = dunkel ? P_GEWITTER + 2 : P_WOLKE + 3, c2 = dunkel ? P_GEWITTER + 5 : P_WOLKE + 7, i;
-    for (i = 0; i < 5; i++) {
-        int x = cx - w / 2 + i * w / 4, r = w / 5 + (i == 2 ? w / 10 : 0) - (i == 0 || i == 4 ? w / 14 : 0);
-        fkreis(x, cy + 2, r, c1);
+    int x, y;
+    for (y = -r - 2; y <= r + 2; y++)
+        for (x = -r - 2; x <= r + 2; x++) {
+            float a = atan2f((float)y, (float)x);
+            int rand = r - 1 + (rausch((int)(a * 40 + 200), r * 9, 3) - 128) * r / 300, d2 = x * x + y * y, v, n, n2;
+            if (d2 > rand * rand) continue;
+            n = fbm(x * 4 + r * 50, y * 4, 3, 3); n2 = fbm(x * 4 + r * 50 + 5, y * 4 + 5, 3, 3);
+            v = 150 - (x + y) * 70 / (r + 1) + (n2 - n) * 5 - d2 * 60 / (rand * rand + 1);
+            px(cx + x, cy + y, d2 > (rand - 1) * (rand - 1) ? F_LINIE : rampe(P_SZ + 16, 8, v, cx + x, cy + y));
+        }
+    for (x = 0; x < 3; x++) {                            /* Krater */
+        int kx = cx + (x - 1) * r / 2 + (x == 1 ? 1 : 0), ky = cy + (x == 2 ? r / 3 : -r / 4), kr = r / 5 + 1;
+        fkreis(kx, ky, kr, ltab[L_DUNKEL2][P_SZ + 18 > 0 ? P_SZ + 19 : 0]);
+        px(kx + kr - 1, ky + kr - 1, P_SZ + 22);
     }
-    for (i = 0; i < 5; i++) {
-        int x = cx - w / 2 + i * w / 4, r = w / 5 + (i == 2 ? w / 10 : 0) - (i == 0 || i == 4 ? w / 14 : 0);
-        fkreis(x - 1, cy - 1, r - 2, c2);
-    }
-    rechteck(cx - w / 2, cy + 2, w, w / 6, c1);
-}
-static void blitz_zeichnen(int x, int y)
-{
-    int i, xx = x;
-    for (i = 0; i < 5; i++) { int nx = xx + (i & 1 ? -5 : 4); dlinie(xx, y + i * 6, nx, y + i * 6 + 6, F_GELB); xx = nx; }
 }
 static void asteroid_zeichnen(int cx, int cy, int r, int dreh)
 {
-    int i;
-    float a0 = dreh * 0.03f;
-    fkreis(cx, cy, r, F_LINIE);
-    fkreis(cx, cy, r - 1, F_HELLBRAUN);
-    fkreis(cx + r / 4, cy + r / 4, r - r / 3, F_BRAUN);
-    fkreis(cx - r / 5, cy - r / 5, r / 2, F_HELLBRAUN);
-    for (i = 0; i < 3; i++) {
-        int kx = cx + (int)(cosf(a0 + i * 2.1f) * r * 0.5f), ky = cy + (int)(sinf(a0 + i * 2.1f) * r * 0.5f);
-        fkreis(kx, ky, r / 5 + 1, F_HOLZ2);
-        px(kx - 1, ky - 1, F_BRAUN);
+    if (r < 4) r = 4;
+    if (r > 23) r = 23;
+    if (!ast_spr[r].p) {
+        verlauf(P_SZ + 16, 8, 14, 9, 5, 50, 40, 28);
+        licht_pruefen();
+        spr_bauen(&ast_spr[r], 2 * r + 6, 2 * r + 6, male_asteroid, r);
     }
+    spr_zeichnen(&ast_spr[r], cx, cy, (dreh / 50) & 3);
 }
 static void komet_zeichnen(int cx, int cy)
 {
-    int i;
-    for (i = 0; i < 30; i++) {
-        int b = 4 - i / 8;
-        rechteck(cx + i, cy - i / 3 - b / 2, 2, b + 1, i < 6 ? P_EIS + 7 : i < 16 ? P_EIS + 5 : P_EIS + 2);
+    int i, j;
+    for (i = 0; i < 46; i++) {
+        int b = 6 - i / 8, yy = cy - i / 3;
+        for (j = -b; j <= b; j++) {
+            int xx = cx + i, v = 255 - i * 5 - abs(j) * 30;
+            if (v < 40 || (int)BAYER(xx, yy + j) * 16 > v + 40) continue;
+            px(xx, yy + j, rampe(P_EIS, 8, v, xx, yy + j));
+        }
     }
-    fkreis(cx, cy, 4, F_WEISS);
-    fkreis(cx, cy, 2, P_EIS + 7);
+    leuchten(cx, cy, 14, L_KALT, 2);
+    fkreis(cx, cy, 4, P_EIS + 6);
+    fkreis(cx - 1, cy - 1, 2, F_WEISS);
+    if ((tick_nr & 3) == 0) teilchen((float)cx + 4, (float)cy, 0.6f + zuff(), (zuff() - 0.6f) * 0.5f, P_EIS + 5 + zuf(3), 20, 1);
 }
 static void satellit_zeichnen(int cx, int cy)
 {
     int i;
     rechteck(cx - 26, cy - 5, 18, 10, F_LINIE); rechteck(cx + 9, cy - 5, 18, 10, F_LINIE);
-    for (i = 0; i < 4; i++) { rechteck(cx - 25 + i * 4, cy - 4, 3, 8, F_BLAU); rechteck(cx + 10 + i * 4, cy - 4, 3, 8, F_BLAU); }
+    for (i = 0; i < 4; i++) { rechteck(cx - 25 + i * 4, cy - 4, 3, 8, P_BLAU + 2); rechteck(cx + 10 + i * 4, cy - 4, 3, 8, P_BLAU + 2); px(cx - 25 + i * 4, cy - 4, P_BLAU + 6); px(cx + 10 + i * 4, cy - 4, P_BLAU + 6); }
+    if ((tick_nr / 25) & 1) { px(cx - 26, cy - 6, F_ROT); leuchten(cx - 26, cy - 6, 5, L_WARM, 1); }
     rechteck(cx - 9, cy - 1, 19, 2, F_GRAU);
     oval(cx, cy, 7, 6, F_LINIE, P_GOLD + 5);
+    for (i = -5; i <= 5; i += 3) vlinie(cx + i, cy - 4, cy + 4, P_GOLD + 3);
+    ellipse_licht(cx, cy, 7, 6);
     linie(cx, cy - 6, cx + 4, cy - 12, F_GRAU); fkreis(cx + 4, cy - 12, 2, F_WEISS);
 }
 static void flugzeug_zeichnen(int cx, int cy, int spiegel)
@@ -471,27 +566,9 @@ static void ufo_zeichnen(int cx, int cy, int s)
     fellipse(cx, cy - 3 * s, 6 * s, 5 * s, F_HELM);
     px(cx - 3 * s, cy - 6 * s, F_WEISS);
     oval(cx, cy, 14 * s, 4 * s, F_LINIE, F_GRAU);
+    ellipse_licht(cx, cy, 14 * s, 4 * s);
     rechteck(cx - 13 * s, cy, 26 * s, s, F_GRAU2);
     px(cx - 8 * s, cy, F_GELB); px(cx, cy + s, F_GELB); px(cx + 8 * s, cy, F_GELB);
-}
-static void erde_zeichnen(int cx, int cy, int r)
-{
-    fkreis(cx, cy, r + 1, F_LINIE);
-    fkreis(cx, cy, r, P_ERDE + 4);
-    fkreis(cx - r / 3, cy - r / 4, r / 3, P_ERDE + 12);
-    fellipse(cx + r / 3, cy + r / 3, r / 3, r / 5, P_ERDE + 11);
-    fellipse(cx - r / 4, cy + r / 2, r / 4, r / 6, P_ERDE + 13);
-    px(cx - r / 2, cy - r / 2, F_WEISS);
-}
-static void sonne_zeichnen(int cx, int cy, int r)
-{
-    int i;
-    for (i = 0; i < 8; i++) {
-        float a = i * 0.785f + tick_nr * 0.005f;
-        dlinie(cx + (int)(cosf(a) * (r + 2)), cy + (int)(sinf(a) * (r + 2)), cx + (int)(cosf(a) * (r + 7)), cy + (int)(sinf(a) * (r + 7)), F_GELB);
-    }
-    fkreis(cx, cy, r, F_ORANGE);
-    fkreis(cx - 1, cy - 1, r - 2, F_GELB);
 }
 static void mond_klein(int cx, int cy, int r)
 {
@@ -500,6 +577,8 @@ static void mond_klein(int cx, int cy, int r)
     fkreis(cx - r / 3, cy - r / 4, r / 4, P_MOND + 8);
     fkreis(cx + r / 3, cy + r / 3, r / 3, P_MOND + 8);
     fkreis(cx + r / 4, cy - r / 2, r / 6 + 1, P_MOND + 9);
+    px(cx - r / 3 + 1, cy - r / 4 + 1, P_MOND + 14);
+    kugel_licht(cx, cy, r, 1);
 }
 
 /* ---------- kleine Bilder fuer Woerter und Memory (ca. 40x34) ---------- */

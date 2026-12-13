@@ -9,22 +9,22 @@ SAETZE = [
     (1, "Erzähler", "maerchen", "Es war einmal, weit draußen im Weltall, ein wunderschöner Planet mit glitzernden Ringen: der Saturn."),
     (2, "Erzähler", "maerchen", "Jede Nacht funkelten seine Ringe, und alle Sterne freuten sich darüber."),
     (3, "Erzähler", "maerchen", "Doch eines Nachts - husch! - waren die Ringe verschwunden. Nur eine Spur aus glitzernden Eisbröckchen blieb zurück ..."),
-    # --- in Knopfs Sternwarte ---
-    (4, "Knopf", "anfang", "Hallo Merle! Erkennst du mich? Ich bin Knopf, der Schneemann. Heute bin ich Raumfahrer!"),
-    (5, "Knopf", "anfang", "Gerade hat mich der Saturn angefunkt. Hör mal!"),
+    # --- in Orions Sternwarte ---
+    (4, "Orion", "anfang", "Hallo Merle! Ich bin Kapitän Orion, Astronaut und Chef der Sternwarte."),
+    (5, "Orion", "anfang", "Gerade hat mich der Saturn angefunkt. Hör mal!"),
     (6, "Saturn", "anfang", "Hilfe! Jemand hat meine Ringe gestohlen! Ohne sie bin ich so traurig und kahl."),
-    (7, "Knopf", "anfang", "Merle, du musst herausfinden, wer die Ringe genommen hat - und warum."),
+    (7, "Orion", "anfang", "Merle, du musst herausfinden, wer die Ringe genommen hat - und warum."),
     (8, "Kosmo", "anfang", "Hallo Merle! Ich bin Kosmo, der kleine Raumfahrer. Ich komme mit!"),
-    (9, "Knopf", "anfang", "Zuerst fliegt ihr mit dem Ballon hoch hinauf. Dort oben wartet unsere Rakete. Gute Reise!"),
+    (9, "Orion", "anfang", "Zuerst fliegt ihr mit dem Ballon hoch hinauf. Dort oben wartet unsere Rakete. Gute Reise!"),
     # --- vor den Etappen ---
     (10, "Kosmo", "ballon", "Mit dem Pfeil nach oben machst du Feuer, dann steigt der Ballon. Pass auf die Vögel auf!"),
     (11, "Kosmo", "wolken", "Jetzt geht es hoch in die Wolken. Die dunklen Gewitterwolken lieber nicht berühren!"),
-    (12, "Knopf", "wolken", "Haltet die Augen offen. Vielleicht findet ihr eine Spur vom Ringdieb!"),
-    (14, "Knopf", "rakete", "Da ist die Rakete! Steigt ein und schnallt euch an. Wir zählen zusammen rückwärts!"),
+    (12, "Orion", "wolken", "Haltet die Augen offen. Vielleicht findet ihr eine Spur vom Ringdieb!"),
+    (14, "Orion", "rakete", "Da ist die Rakete! Steigt ein und schnallt euch an. Wir zählen zusammen rückwärts!"),
     (16, "Kosmo", "weltall", "Wir sind im Weltall! Da vorne fliegen Steine herum, das sind Asteroiden. Weich ihnen aus!"),
     (18, "Saturn", "saturn", "Da seid ihr ja! Seht ihr? Ohne meine Ringe sehe ich ganz kahl aus."),
     (19, "Saturn", "saturn", "Ein paar Ringstücke sind unterwegs heruntergefallen. Sammelt sie bitte ein!"),
-    (21, "Knopf", "landung", "Jetzt kommt die Mondlandung. Mit dem Pfeil nach oben bremst du. Ganz sanft aufsetzen!"),
+    (21, "Orion", "landung", "Jetzt kommt die Mondlandung. Mit dem Pfeil nach oben bremst du. Ganz sanft aufsetzen!"),
     (22, "Kosmo", "mond", "Wir sind auf dem Mond! Hier kann man ganz hoch hüpfen."),
     (23, "Kosmo", "mond", "Da sind Hasenspuren! Und lange Ohren hinter dem Felsen ... Komm, wir gehen hinterher!"),
     # --- Spuren unterwegs (waehrend des Flugs) ---
@@ -39,7 +39,7 @@ SAETZE = [
     (27, "Luno", "hoehle", "Ja ... aber nur ausgeliehen. Auf dem Mond ist es so grau und still. Niemand kommt mich je besuchen."),
     (28, "Luno", "hoehle", "Ich dachte, wenn mein Mond so schön glitzert wie der Saturn, dann kommt vielleicht endlich jemand vorbei."),
     (29, "Luno", "hoehle", "Es tut mir leid. Ich wollte den Saturn nicht traurig machen."),
-    (30, "Knopf", "hoehle", "Ach, Luno. Weißt du was? Merle ist doch zu dir gekommen!"),
+    (30, "Orion", "hoehle", "Ach, Luno. Weißt du was? Merle ist doch zu dir gekommen!"),
     (31, "Kosmo", "hoehle", "Und ab jetzt besuchen wir dich ganz oft. Versprochen!"),
     (32, "Luno", "hoehle", "Wirklich? Juhu! Dann bringen wir die Ringe sofort zurück!"),
     # --- Ringe zurueck ---
@@ -47,7 +47,7 @@ SAETZE = [
     (34, "Saturn", "rueckgabe", "Meine Ringe! Danke, Merle! Danke, Kosmo! Und dir, Luno, schenke ich einen kleinen Ring für deinen Mond."),
     (35, "Luno", "rueckgabe", "Ein eigener Ring! Danke, Saturn! Jetzt glitzert mein Mond auch."),
     # --- Party und Schluss ---
-    (36, "Knopf", "party", "Merle, du hast das Rätsel gelöst! Du bist die beste Weltraum-Detektivin!"),
+    (36, "Orion", "party", "Merle, du hast das Rätsel gelöst! Du bist die beste Weltraum-Detektivin!"),
     (37, "Kosmo", "party", "Und jetzt feiern wir eine Weltraum-Party!"),
     (38, "Erzähler", "schluss", "Und seitdem fliegt Merle immer wieder zum Mond und besucht ihren Freund Luno."),
     (39, "Erzähler", "schluss", "Und wenn sie nicht gelandet sind, dann fliegen sie noch heute."),
@@ -75,7 +75,7 @@ SAETZE = [
     (59, "Kosmo", "landung_gut", "Perfekt gelandet!"),
 ]
 
-SPRECHER = ["Knopf", "Kosmo", "Saturn", "Luno", "Erzähler"]
+SPRECHER = ["Orion", "Kosmo", "Saturn", "Luno", "Erzähler"]
 SZENEN = ["maerchen", "anfang", "ballon", "wolken", "rakete", "weltall", "saturn", "landung", "mond",
           "hoehle", "rueckgabe", "party", "schluss",
           "spur_pfoten", "countdown", "spur_moehre", "spur_mond",

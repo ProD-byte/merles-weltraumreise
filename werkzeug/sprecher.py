@@ -91,7 +91,7 @@ def mundformen(x):
     return b
 
 
-FAKTOR = {"Knopf": 1.0, "Kosmo": 1.2, "Saturn": 0.85, "Luno": 1.28, "Erzähler": 1.0}   # >1 hoeher, <1 tiefer
+FAKTOR = {"Orion": 0.95, "Kosmo": 1.2, "Saturn": 0.85, "Luno": 1.28, "Erzähler": 1.0}   # >1 hoeher, <1 tiefer
 WER = {nr: wer for nr, wer, sz, t in SAETZE}
 
 
@@ -107,7 +107,7 @@ def umwandeln(nr, daten, veraendern):
         x = x[a:e]
     x = x - float(np.mean(x))
     # Kosmo und Luno hoeher, Saturn tiefer (einfaches Umrechnen: Tonhoehe und Tempo zusammen)
-    faktor = FAKTOR.get(WER.get(nr, "Knopf"), 1.0) if veraendern else 1.0
+    faktor = FAKTOR.get(WER.get(nr, "Orion"), 1.0) if veraendern else 1.0
     ziel_n = int(len(x) * RATE / rate / faktor)
     if ziel_n < 10:
         raise ValueError("Aufnahme ist leer")
@@ -153,7 +153,7 @@ SEITE = r"""<!DOCTYPE html>
  .zeile{display:flex;gap:10px;align-items:center;padding:8px 10px;margin:4px 0;border-radius:10px;background:#1a2c52;cursor:pointer}
  .zeile.aktiv{outline:3px solid #ffd84a;background:#223a6b}
  .nr{width:28px;text-align:right;color:#8af}
- .wer{width:124px;font-weight:bold} .Knopf{color:#e8f4ff} .Kosmo{color:#ffb347} .Saturn{color:#f5c98b} .Luno{color:#ff9ad5} .Erzähler{color:#f5d98b}
+ .wer{width:124px;font-weight:bold} .Orion{color:#e8f4ff} .Kosmo{color:#ffb347} .Saturn{color:#f5c98b} .Luno{color:#ff9ad5} .Erzähler{color:#f5d98b}
  #zaehler{font-size:15px;color:#ffd84a;margin-left:auto}
  .txt{flex:1;font-size:15px}
  .ok{width:70px;text-align:right;color:#7f7} .fehlt{color:#f88}
@@ -238,7 +238,7 @@ async function anhoeren(){
   a.play(); const schritt=()=>{ if(a.paused||a.ended){zeichne(0,0);return;} zeichne(lip[Math.floor(a.currentTime*30)]||0, a.currentTime); requestAnimationFrame(schritt); };
   requestAnimationFrame(schritt);
 }
-function zeichne(m,t){  // kleine Vorschau: Knopfs Kopf mit Mundform
+function zeichne(m,t){  // kleine Vorschau: Orions Kopf mit Mundform
   const c=$('#mund').getContext('2d'); c.fillStyle='#87b7ea'; c.fillRect(0,0,200,150);
   const pino=saetze[wahl]&&saetze[wahl].wer=='Kosmo'||saetze[wahl].wer=='Luno', wind=saetze[wahl]&&saetze[wahl].wer=='Saturn';
   if(wind){ c.fillStyle='#dde8f4'; [[60,85,38],[100,70,48],[145,85,38],[100,100,40]].forEach(k=>{c.beginPath();c.arc(k[0],k[1],k[2],0,7);c.fill();});

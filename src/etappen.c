@@ -122,7 +122,7 @@ static void etappe_bauen(int n)
 
 static int mond_boden_y(float wx)
 {
-    int i, y = 168 + (int)(sinf(wx * 0.02f) * 3);
+    int i, y = mond_y((int)wx);
     for (i = 0; i < no; i++)
         if (ob[i].typ == O_KRATER && wx > ob[i].x - ob[i].r && wx < ob[i].x + ob[i].r) return 230;
     return y;
@@ -268,7 +268,8 @@ static int etappe_tick(const Eingabe *e)
             countdown--;
             if (countdown % 50 == 49 && countdown > 49) ton(T_PIEP);
             if (countdown == 0) { ton(T_START); kam = 0; }
-            if (countdown < 100) { int k; for (k = 0; k < 3; k++) teilchen(sx - 8 + zuf(16), sy + 20, (zuff() - 0.5f) * 2, 0.5f + zuff(), P_WOLKE + zuf(8), 50, 1); }
+            if (countdown < 160 && (countdown & 1)) { float a = zuff() * 3.1416f; teilchen(272 + cosf(a) * 20, 118, cosf(a) * (1.2f + zuff()), -0.3f - zuff() * 0.6f, P_WOLKE + 12, 70 + zuf(40), 5); }
+            if (countdown < 100) { int k; for (k = 0; k < 3; k++) teilchen(sx - 8 + zuf(16), sy + 20, (zuff() - 0.5f) * 2, 0.5f + zuff(), P_FEUER + 8 + zuf(8), 30, 1); }
             break;
         }
         kam += tempo * (e_t < 200 ? 1.0f : 1.0f);
@@ -314,7 +315,8 @@ static int etappe_tick(const Eingabe *e)
         if (hoppla_t > 0) { if (--hoppla_t == 0) { sx = 160; sy = 30; svx = svy = 0; } break; }
         if (landung_ok) { if (++landung_ok > 90) e_fertig = 1; break; }
         svy += g;
-        if (e->hoch || e->ok) { svy -= 0.028f; if (e_t % 20 == 0) ton(T_DUESE); teilchen(sx + (zuff() - 0.5f) * 4, sy + 18, (zuff() - 0.5f), 1.5f, P_FEUER + 8 + zuf(8), 14, 1); }
+        if (e->hoch || e->ok) { svy -= 0.028f; if (e_t % 20 == 0) ton(T_DUESE); teilchen(sx + (zuff() - 0.5f) * 4, sy + 18, (zuff() - 0.5f), 1.5f, P_FEUER + 8 + zuf(8), 14, 1);
+            if (sy > 110 && (e_t & 1)) { float d = zuf(2) ? 1.0f : -1.0f; teilchen(sx + d * 6, 168, d * (0.8f + zuff() * 1.5f), -0.4f - zuff() * 0.6f, P_MOND + 9 + zuf(5), 40, 6); } }
         if (e->links) svx -= 0.02f;
         if (e->rechts) svx += 0.02f;
         svx *= 0.985f;
@@ -418,12 +420,17 @@ static void obj_zeichnen_seite(void)
         int x = (int)(o->x - kam), y = (int)o->y;
         if (o->weg || x < -90 || x > W + 90) continue;
         switch (o->typ) {
-        case O_STERN: bild(&D_STERN, x - 4, y - 5 + (int)(sinf((tick_nr + o->t) * 0.08f) * 2)); break;
+        case O_STERN: {
+            int yy = y + (int)(sinf((tick_nr + o->t) * 0.08f) * 2);
+            if (((tick_nr + o->t) % 50) < 8) leuchten(x, yy, 7, L_HELL, 1);
+            bild(&D_STERN, x - 4, yy - 5);
+            break;
+        }
         case O_HERZ: bild(&D_HERZ, x - 4, y - 4 + (int)(sinf((tick_nr + o->t) * 0.08f) * 2)); break;
         case O_VOGEL: vogel_zeichnen(x, y + (int)(sinf((e_t + o->t) * 0.05f) * 10), 1); break;
         case O_DRACHE: drache_zeichnen(x, y + (int)(sinf((e_t + o->t) * 0.03f) * 8), 200); break;
         case O_GEWITTER:
-            wolke_zeichnen(x, y, 64, 1);
+            wolke_var(x, y, 64, 1, o->t);
             if (((tick_nr + o->t) % 90) < 8) blitz_zeichnen(x - 4, y + 12);
             break;
         case O_REGENBOGEN: {
@@ -459,7 +466,7 @@ static void obj_zeichnen_senkrecht(void)
         case O_FLUGZEUG: flugzeug_zeichnen(x, y, o->vx < 0); break;
         case O_SATELLIT: satellit_zeichnen(x, y); break;
         case O_TANK: rechteck(x - 5, y - 7, 10, 14, F_LINIE); rechteck(x - 4, y - 6, 8, 12, F_ROT); rechteck(x - 2, y - 9, 4, 3, F_GRAU); text_roh(x - 3, y - 7, "+", F_WEISS, 1); break;
-        case O_WOLKE: wolke_zeichnen(x, y, 50, 0); break;
+        case O_WOLKE: wolke_var(x, y, 40 + (o->t & 3) * 10, 0, o->t >> 2); break;
         default: break;
         }
     }
@@ -467,31 +474,47 @@ static void obj_zeichnen_senkrecht(void)
 static void mond_boden_zeichnen(void)
 {
     int x, i;
-    for (x = 0; x < W; x++) {
-        float wx = x + kam;
-        int y = 168 + (int)(sinf(wx * 0.02f) * 3);
-        rechteck(x, y, 1, H - y, P_MOND + 9);
-        px(x, y, P_MOND + 12);
-    }
-    for (i = 0; i < 30; i++) { int xx = (int)(i * 37 - kam) % 1110; if (xx < 0) xx += 1110; if (xx < W) fellipse(xx, 180 + (i * 7) % 16, 4 + i % 3, 1, P_MOND + 7); }
     for (i = 0; i < no; i++) {
         Obj *o = &ob[i];
         int cx = (int)(o->x - kam);
         if (cx < -80 || cx > W + 80) continue;
-        if (o->typ == O_KRATER) {
-            rechteck(cx - o->r, 166, 2 * o->r + 1, 34, F_LINIE);
-            for (x = -o->r + 1; x < o->r; x++) vlinie(cx + x, 168 + 2 + abs(x) / 4, 199, P_MOND + 1 + (abs(x) * 3 / o->r));
-            fellipse(cx - o->r - 2, 167, 5, 2, P_MOND + 11); fellipse(cx + o->r + 2, 167, 5, 2, P_MOND + 11);
+        if (o->typ == O_KRATER) {          /* Spalte im Mondboden: helle linke Wand, dunkle rechte, schwarze Tiefe */
+            int r = o->r, y;
+            for (x = -r - 6; x <= r + 6; x++) {
+                int top = mond_y((int)o->x + x), ax = abs(x);
+                if (ax <= r) {
+                    for (y = top; y < H; y++) {
+                        int tief = y - top, c, rand = r - tief / 3;
+                        if (rand < 3) rand = 3;
+                        if (ax > rand) c = x < 0 ? P_MOND + 7 : P_MOND + 3;        /* Waende */
+                        else if (tief < 4) c = P_MOND + 2;
+                        else c = F_LINIE;
+                        if (ax == rand || ax == rand + 1) c = x < 0 ? P_MOND + 5 : F_LINIE;
+                        px(cx + x, y, c);
+                    }
+                    px(cx + x, top, F_LINIE);
+                } else {                                    /* aufgeworfener Rand */
+                    int h = 3 - (ax - r) / 2;
+                    for (y = top - h; y < top + 1; y++) px(cx + x, y, x < 0 ? P_MOND + 13 : P_MOND + 9);
+                    px(cx + x, top - h - 1, F_LINIE);
+                }
+            }
         } else if (o->typ == O_FELS) {
-            oval(cx, 168 - o->r / 2, o->r + 2, o->r, F_LINIE, P_MOND + 6);
-            fellipse(cx - 2, 168 - o->r / 2 - 3, o->r - 3, o->r / 2, P_MOND + 8);
+            int r = o->r;
+            oval(cx, 168 - r / 2, r + 2, r, F_LINIE, P_MOND + 9);
+            fellipse(cx - 2, 168 - r / 2 - 3, r - 3, r / 2, P_MOND + 11);
+            px(cx - r / 2, 168 - r, P_MOND + 14); px(cx + 2, 168 - r / 2, P_MOND + 7);
+            ellipse_licht(cx, 168 - r / 2, r + 2, r);
+            schatten_weich(cx + r / 2, 170, r + 4, 3);
         } else if (o->typ == O_SPUREN) {
             int k;
             for (k = 0; k < 4; k++) { fellipse(cx + k * 12, 172 + (k & 1) * 3, 3, 1, P_MOND + 5); fellipse(cx + k * 12 + 5, 171 + (k & 1) * 3, 1, 1, P_MOND + 5); }
         } else if (o->typ == O_HOEHLE) {
             fellipse(cx + 30, 168, 50, 46, P_MOND + 6);
             fellipse(cx + 30, 160, 44, 38, P_MOND + 8);
+            ellipse_licht(cx + 30, 160, 50, 44);
             fellipse(cx + 10, 160, 16, 22, F_LINIE);
+            leuchten(cx + 10, 156, 14, L_WARM, 1);
             rechteck(cx - 6, 160, 33, 9, F_LINIE);
             {   /* Luno lugt mit den Ohren heraus */
                 int o2 = (int)(fabsf(sinf(tick_nr * 0.04f)) * 4);
@@ -515,7 +538,6 @@ static void etappe_zeichnen(void)
         break;
     case E_RAKETE: {
         float h = kam / laenge;
-        int y;
         if (countdown > 0) {
             char s[16];
             berg_hg(266);
@@ -528,20 +550,10 @@ static void etappe_zeichnen(void)
             return;
         }
         if (h > 1) h = 1;
-        himmel_farben((int)(18 * (1 - h)), (int)(34 * (1 - h)) + 1, (int)(62 * (1 - h * 0.9f)), (int)(50 * (1 - h)) + 2, (int)(58 * (1 - h)) + 2, (int)(63 * (1 - h * 0.8f)));
-        for (y = 0; y < H; y++) memset(fb + y * W, P_HIMMEL + y * 64 / H, W);
-        if (h > 0.4f) sternenhimmel(0, kam, H, h > 0.7f ? 64 : 32);
-        if (kam < 250) {   /* Berg rutscht nach unten weg */
-            int yy, k = (int)(kam * 0.8f);
-            if (k < 0) k = 0;
-            if (k > H) k = H;
-            berg_hg(0);
-            if (k > 0) {
-                if (k < H) memmove(fb + k * W, fb, (size_t)(H - k) * W);
-                for (yy = 0; yy < k; yy++) memset(fb + yy * W, P_HIMMEL + yy * 64 / H, W);
-            }
-        }
-        if (kam < 260) { int yy = (int)(122 + kam * 0.8f); startturm(266, yy); }
+        if (kam < 330) berg_hg_dy(266, (int)(kam * 0.8f));
+        else { weltall_farben(); himmel_farben((int)(10 * (1 - h)), (int)(22 * (1 - h)) + 1, (int)(50 * (1 - h)) + 3, (int)(40 * (1 - h)) + 3, (int)(52 * (1 - h)) + 3, (int)(63 * (1 - h)) + 10 > 63 ? 63 : (int)(63 * (1 - h)) + 10); himmel_zeichnen(H); }
+        if (h > 0.3f) sternenhimmel(0, kam, H, h > 0.6f ? 64 : 32);
+        if (kam > 200 && kam < 1400) { int i; for (i = 0; i < 5; i++) { int y = (int)(kam * 0.5f + i * 97) % 300 - 60; wolke_var((i * 83 + 40) % 360 - 20, y, i & 1 ? 84 : 60, 0, i * 3 + 1); } }
         if (h > 0.8f) erde_zeichnen(160, 300 - (int)((h - 0.8f) * 300), 120);
         obj_zeichnen_senkrecht();
         if (!blink) rakete_zeichnen((int)sx, (int)sy, 0, 2, 0);
@@ -556,10 +568,9 @@ static void etappe_zeichnen(void)
         break;
     case E_LANDUNG: {
         int x;
-        weltraum_hg(0);
-        erde_zeichnen(270, 40, 18);
-        for (x = 0; x < W; x++) { int y = 170 + (int)(sinf(x * 0.05f) * 2) + (abs(x - pad_x) < 26 ? 0 : (int)(sinf(x * 0.13f) * 3) + 2); rechteck(x, y, 1, H - y, P_MOND + 9); px(x, y, P_MOND + 12); }
-        for (x = 0; x < 8; x++) fellipse(18 + x * 42, 184 + (x & 1) * 6, 8, 2, P_MOND + 6);
+        mond_himmel(0);
+        ebene_zeichnen(2, 0, 0);
+        for (x = pad_x - 30; x <= pad_x + 30; x++) { int y; for (y = 168; y < 174; y++) px(x, y, rampe(P_MOND, 16, 150 - (y - 168) * 10, x, y)); }
         rechteck(pad_x - 24, 168, 49, 3, F_GELB);
         rechteck(pad_x - 24, 171, 49, 2, F_LINIE);
         vlinie(pad_x - 24, 150, 168, F_GRAU); vlinie(pad_x + 24, 150, 168, F_GRAU);
@@ -587,6 +598,8 @@ static void etappe_zeichnen(void)
         mond_hg(kam);
         mond_boden_zeichnen();
         obj_zeichnen_seite();
+        schatten_weich((int)(sx - kam), mond_y((int)sx) + 1, sy < 160 ? 6 : 9, 2);
+        schatten_weich((int)(sx - kam) - 26, mond_y((int)sx - 26) + 1, 8, 2);
         if (!blink) merle_astronaut((int)(sx - kam) - 10, (int)sy, sy < 167 ? 2 : (jetzt.links || jetzt.rechts) ? (int)(t / 8) & 1 : 0, jetzt.links && !jetzt.rechts);
         if (!blink) kosmo_zeichnen((int)(sx - kam) - 26, (int)sy, 1, 0, 0, 0);
         break;

@@ -37,17 +37,21 @@ static float zuff(void) { return zuf(10000) / 10000.0f; }
 
 /* ---------- Palette ----------
    0..55 feste Farben (sprites.py), 64..127 Himmelsverlauf (je Etappe), danach feste Verlaeufe */
-#define P_HIMMEL 64      /* 64 Stufen: oben -> unten */
+#define P_HIMMEL 64      /* 32 Stufen: oben -> unten (mit Raster dazwischen) */
+#define P_SZ 96          /* 3 x 8 Stufen, setzt jede Szene selbst (Berge, Wald, Felder, Gestein ...) */
+#define P_ROT 120        /* 8 Stufen Rot */
 #define P_SATURN 128     /* 16 Stufen Saturnbaender dunkel -> hell */
 #define P_MOND 144       /* 16 Stufen Mondgrau */
 #define P_FEUER 160      /* 16 Stufen Flamme rot -> weissgelb */
 #define P_ERDE 176       /* 8 Stufen Meerblau, 8 Stufen Landgruen */
-#define P_NEBEL 192      /* 16 Stufen Nebel lila -> blau */
+#define P_NEBEL 192      /* 16 Stufen Nebel (im Weltall), sonst setzt die Szene sie selbst */
 #define P_GOLD 208       /* 8 Stufen Gold */
 #define P_EIS 216        /* 8 Stufen Ringeis */
 #define P_WOLKE 224      /* 8 Stufen Wolke dunkel -> hell */
 #define P_GEWITTER 232   /* 8 Stufen Gewitterwolke */
 #define P_HUEGEL 240     /* 8 Stufen Huegelgruen */
+#define P_BLAU 248       /* 7 Stufen Blau (255 ist TRANSP) */
+#define TRANSP 255
 #define F_KARTE 62
 #define F_KARTE2 63
 
@@ -61,7 +65,13 @@ static void verlauf(int i0, int n, int r0, int g0, int b0, int r1, int g1, int b
     }
 }
 /* Himmel: oben/unten-Farbe */
-static void himmel_farben(int r0, int g0, int b0, int r1, int g1, int b1) { verlauf(P_HIMMEL, 64, r0, g0, b0, r1, g1, b1); }
+static void himmel_farben(int r0, int g0, int b0, int r1, int g1, int b1) { verlauf(P_HIMMEL, 32, r0, g0, b0, r1, g1, b1); }
+/* Himmel mit drei Farben (oben, Mitte bei m/31, unten) */
+static void himmel_farben3(int m, int r0, int g0, int b0, int r1, int g1, int b1, int r2, int g2, int b2)
+{
+    verlauf(P_HIMMEL, m + 1, r0, g0, b0, r1, g1, b1);
+    verlauf(P_HIMMEL + m, 32 - m, r1, g1, b1, r2, g2, b2);
+}
 static void paletten_grund(void)
 {
     int i;
@@ -80,6 +90,12 @@ static void paletten_grund(void)
     verlauf(P_WOLKE, 8, 40, 46, 58, 63, 63, 63);
     verlauf(P_GEWITTER, 8, 12, 12, 20, 34, 34, 42);
     verlauf(P_HUEGEL, 8, 10, 30, 12, 34, 56, 22);
+    verlauf(P_ROT, 8, 22, 2, 6, 63, 36, 30);
+    verlauf(P_BLAU, 7, 4, 10, 30, 40, 54, 63);
+    verlauf(P_SZ, 8, 14, 20, 34, 44, 50, 58);
+    verlauf(P_SZ + 8, 8, 6, 18, 10, 28, 46, 18);
+    verlauf(P_SZ + 16, 8, 30, 22, 10, 62, 54, 30);
+    farbe(TRANSP, 63, 0, 63);
     farbe(F_KARTE, 62, 60, 48);              /* Kartengrund fuer Schatten-Raetsel (sonst nirgends benutzt) */
     farbe(F_KARTE2, 40, 52, 63);
 }
@@ -256,6 +272,8 @@ static void text(int x, int y, const char *s, int c, int sk)
 static void text_mitte(int y, const char *s, int c, int sk) { text((W - textbreite(s, sk)) / 2, y, s, c, sk); }
 static void text_bei(int cx, int y, const char *s, int c, int sk) { text(cx - textbreite(s, sk) / 2, y, s, c, sk); }
 
+#include "grafik.c"
+
 /* ---------- Teilchen (Glitzer, Funken, Konfetti) ---------- */
 #define TN 200
 typedef struct { float x, y, vx, vy; int c, leben, art; } Teilchen;
@@ -276,7 +294,8 @@ static void teilchen_tick(void)
         if (tl[i].leben > 0) {
             tl[i].leben--;
             tl[i].x += tl[i].vx; tl[i].y += tl[i].vy;
-            tl[i].vy += tl[i].art == 1 ? 0.0f : tl[i].art == 4 ? 0.02f : 0.06f;
+            tl[i].vy += tl[i].art == 1 ? 0.0f : tl[i].art == 4 ? 0.02f : tl[i].art == 5 ? -0.004f : tl[i].art == 6 ? 0.03f : 0.06f;
+            if (tl[i].art == 5) { tl[i].vx *= 0.97f; tl[i].vy *= 0.97f; }
         }
 }
 static void teilchen_zeichnen(void)
@@ -286,6 +305,16 @@ static void teilchen_zeichnen(void)
         if (tl[i].leben > 0) {
             int x = (int)tl[i].x, y = (int)tl[i].y, c = tl[i].c;
             if (tl[i].art == 2) { px(x, y, c); px(x + 1, y, c); px(x, y + 1, c); px(x + 1, y + 1, c); }
+            else if (tl[i].art == 5) {         /* Rauchwolke: waechst und wird duenner */
+                int r = 3 + (90 - (tl[i].leben > 90 ? 90 : tl[i].leben)) / 7, yy, xx;
+                for (yy = -r; yy <= r; yy++) for (xx = -r; xx <= r; xx++) {
+                    int d = xx * xx + yy * yy, v;
+                    if (d > r * r || (unsigned)(x + xx) >= W || (unsigned)(y + yy) >= H) continue;
+                    if (tl[i].leben < 40 && (int)BAYER(x + xx, y + yy) > tl[i].leben / 3) continue;
+                    v = 230 - (xx + yy) * 60 / (r + 1) - d * 60 / (r * r + 1);
+                    fb[(y + yy) * W + x + xx] = (unsigned char)rampe(P_WOLKE, 16, v, x + xx, y + yy);
+                }
+            }
             else if (tl[i].art == 3 && tl[i].leben > 4) { px(x, y, c); px(x - 1, y, c); px(x + 1, y, c); px(x, y - 1, c); px(x, y + 1, c); }
             else px(x, y, c);
         }
@@ -341,11 +370,21 @@ static void sternenhimmel(float versatz, float hoch, int bis_y, int hell)
         if (st_e[i] == 2 && ((i * 7 + (int)(versatz * 0.1f)) % 40 == 0 || i % 23 == 0)) { px(x - 1, y, F_SCHNEE3); px(x + 1, y, F_SCHNEE3); px(x, y - 1, F_SCHNEE3); px(x, y + 1, F_SCHNEE3); }
     }
 }
-static void himmel_zeichnen(int bis)
+/* Himmelsverlauf mit Raster: von y0 bis y1 laeuft der ganze Verlauf (32 Stufen) */
+static void himmel_band(int y0, int y1, int von, int bis)
 {
-    int y;
-    for (y = 0; y < bis && y < H; y++) memset(fb + y * W, P_HIMMEL + y * 64 / H, W);
+    int y, x;
+    for (y = von < 0 ? 0 : von; y < bis && y < H; y++) {
+        int t = (y - y0) * 31 * 16 / (y1 - y0 > 0 ? y1 - y0 : 1), lo, f;
+        unsigned char *z = fb + y * W;
+        if (t < 0) t = 0;
+        if (t > 31 * 16) t = 31 * 16;
+        lo = t >> 4; f = t & 15;
+        if (f == 0 || lo >= 31) { memset(z, P_HIMMEL + lo, W); continue; }
+        for (x = 0; x < W; x++) z[x] = (unsigned char)(P_HIMMEL + lo + (BAYER(x, y) < f));
+    }
 }
+static void himmel_zeichnen(int bis) { himmel_band(0, H - 1, 0, bis); }
 
 /* ================= Spielzustand ================= */
 enum { Z_TITEL, Z_GESCHICHTE, Z_KARTE, Z_ETAPPE, Z_GESCHAFFT, Z_SCHADE, Z_PAUSE, Z_STATION, Z_ENDE, Z_NAME, Z_BESTE, Z_MALEN };
@@ -493,6 +532,7 @@ void spiel_init(void)
     int i;
     for (i = 0; i < 1024; i++) sintab[i] = (float)sin(i * 6.2831853 / 1024);
     paletten_grund();
+    rausch_init();
     sterne_init();
     laden();
     beste_laden();
@@ -691,6 +731,7 @@ int spiel_tick(const Eingabe *ein)
 
 void spiel_zeichnen(void)
 {
+    rampen_standard();
     switch (zustand) {
     case Z_TITEL: titel_zeichnen(); break;
     case Z_GESCHICHTE: geschichte_zeichnen(); break;

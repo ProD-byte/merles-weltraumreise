@@ -10,8 +10,8 @@ Maus über INT 33h, Joystick/Gamepad über Port 201h. Alles geht auch ohne Maus 
 Teil 1: [Merles Winterflitzer](https://github.com/ProD-byte/merles-winterflitzer)
 
 ## Ablauf
-„Es war einmal …“: Dem Saturn sind über Nacht die Ringe geklaut worden. Raumfahrer Knopf
-(der Schneemann aus Teil 1) bittet Merle um Hilfe, und Kosmo, der kleine Astronaut, fliegt mit.
+„Es war einmal …“: Dem Saturn sind über Nacht die Ringe geklaut worden. Kapitän Orion,
+Astronaut und Chef der Sternwarte, bittet Merle um Hilfe, und Kosmo, der kleine Astronaut, fliegt mit.
 
 - **7 Etappen mit Reisekarte:** Ballon über das Dorf, Ballon in den Wolken, Raketenstart mit Countdown,
   Weltall, beim Saturn (Ringstücke sammeln), Mondlandung (sanft aufsetzen, „Hoppla“ statt Absturz),
@@ -51,7 +51,7 @@ Testoptionen: `MERLE2 -auto` (Autopilot), `-start n` (0–6 Etappe, 10–16 Stat
 Vorschau: `werkzeug/pcshot.exe ordner tick…`, `-start n`, `-cover datei.bmp`, `-schachtel datei.bmp`.
 
 ## Sprecher
-Erzähler, Knopf, Kosmo, Saturn und Luno werden eingesprochen. Alle Sätze stehen in `werkzeug/texte.py`.
+Erzähler, Orion, Kosmo, Saturn und Luno werden eingesprochen. Alle Sätze stehen in `werkzeug/texte.py`.
 Aufnehmen: `python werkzeug/sprecher.py` starten und http://127.0.0.1:8778/ öffnen.
 Leertaste = Aufnahme starten/stoppen, ↑/↓ = Satz wählen, Enter = anhören.
 Jede Aufnahme wird zu `daten/sprache/SPRnn.RAW` und `SPRnn.LIP` (30 Mundformen pro Sekunde).

@@ -95,7 +95,7 @@ def hinten(fotos):
     beschr = ['Jemand hat dem Saturn seine Ringe geklaut!',
               'Merle fliegt mit dem Ballon, dann mit der Rakete',
               'bis zum Mond und findet heraus, wer es war – und warum.',
-              'Kosmo der kleine Astronaut und Raumfahrer Knopf',
+              'Kosmo der kleine Astronaut und Kapitän Orion',
               'helfen dir dabei.']
     f = schrift('arialbd.ttf', 28)
     for i, z in enumerate(beschr):

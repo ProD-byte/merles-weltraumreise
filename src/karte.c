@@ -37,27 +37,51 @@ static void karte_route(int von, int bis, int c, int gestrichelt)
         }
     }
 }
+static void male_karte(int wx0)
+{
+    int x, y;
+    if (wx0) return;
+    for (y = 0; y < H; y++)
+        for (x = 0; x < W; x++) {
+            int dx = x - 160, dy = y - 560, d = (int)sqrtf((float)(dx * dx + dy * dy)), c;
+            if (d < 392) {                                              /* Erdboden */
+                int n = fbm(x * 2, y * 4, 4, 3), n2 = fbm(x * 2 + 3, y * 4 + 3, 4, 3);
+                c = rampe(P_HUEGEL, 8, 150 + (n2 - n) * 5 + (n - 128) / 3 - (392 - d) * 3, x, y);
+                if (d > 389) c = P_HUEGEL + 7;
+            } else {
+                int a = fbm(x, y * 2, 6, 2), v = (a - 128) * 2 - y / 2 + 20;
+                c = P_HIMMEL + (y * 31 / 175 > 31 ? 31 : y * 31 / 175);
+                if (v > 10 && y < 110) c = rampe(P_NEBEL, 8, v * 2, x, y);
+                if (((rperm[(x * 7 + y * 13) & 255] ^ rperm[(y * 5 + x / 3) & 255]) == 9) && y < 120) c = F_SCHNEE2;
+            }
+            px(x, y, c);
+        }
+    /* Raketenberg */
+    for (x = 86; x < 160; x++) {
+        int top = 118 + abs(x - 124) * 3 / 4 + (rausch(x * 6, 3, 3) - 128) / 30;
+        for (y = top; y < 190; y++) px(x, y, rampe(P_SZ, 8, 150 - (x - 124) * 3 + (fbm(x * 3, y * 3, 3, 2) - 128) / 2 - (y - top) / 2, x, y));
+    }
+    haus(10, 184, 12, 8, F_ROT, 0); haus(28, 186, 16, 10, F_ROT, 1); haus(50, 185, 10, 7, F_HOLZ, 0);
+    baum(66, 186, 14); baum(4, 186, 12);
+    nebel(80, 34, 26, 2);
+}
 static void karte_zeichnen(void)
 {
-    int i, y;
+    int i;
     char s[48];
     float t = (float)tick_nr;
-    /* Himmel: unten hellblau, oben Weltall */
-    himmel_farben(1, 1, 8, 36, 52, 63);
-    for (y = 0; y < H; y++) memset(fb + y * W, P_HIMMEL + y * 64 / H, W);
+    himmel_farben3(16, 1, 1, 6, 10, 6, 22, 38, 52, 63);
+    verlauf(P_SZ, 8, 18, 22, 32, 50, 52, 58);
+    ebene_bauen(3, 900, male_karte);
+    ebene_zeichnen(3, 0, 0);
     sternenhimmel(t * 0.05f, 0, 90, 64);
-    /* Erde unten mit Dorf */
-    for (i = 0; i < W; i++) { int h = 180 - (int)(sinf(i * 0.03f) * 4); rechteck(i, h, 1, H - h, P_HUEGEL + 5); }
-    haus(14, 182, 12, 8, F_ROT, 0); haus(30, 182, 16, 10, F_ROT, 1); haus(52, 182, 10, 7, F_HOLZ, 0);
+    leuchten(160, 178, 60, L_KALT, 1);
     wolke_zeichnen(78, 136, 50, 0);
-    /* Raketenberg */
-    for (i = 0; i < 70; i++) rechteck(86 + i, 120 + abs(i - 34), 1, 80, F_GRAU2);
     startturm(124, 120);
-    /* Weltall */
     saturn_zeichnen(214, 40, 14, 0.0f, -1, 0);
-    nebel(80, 30, 26, 2);
     mond_klein(272, 140, 26);
     fellipse(292, 120, 6, 4, P_MOND + 6);
+    sonne_zeichnen(300, 20, 6);
     /* Route: geschafft durchgezogen, kommend gestrichelt */
     karte_route(0, ETAPPEN, F_WEISS, 1);
     karte_route(0, k_nach, F_GELB, 0);

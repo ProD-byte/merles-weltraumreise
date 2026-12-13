@@ -75,7 +75,7 @@ static int mund_jetzt(int timer, int *mund)
 }
 
 /* ---------- Sprechblase ---------- */
-static const char *const SPRECHER_NAME[5] = {"Knopf", "Kosmo", "Saturn", "Luno", "Erzähler"};
+static const char *const SPRECHER_NAME[5] = {"Orion", "Kosmo", "Saturn", "Luno", "Erzähler"};
 static const int SPRECHER_FARBE[5] = {F_BLAU, F_ORANGE, P_SATURN + 6, F_PINK, P_GOLD + 3};
 static int umbrechen(const char *text, char zeile[6][44], int breite)
 {
@@ -127,14 +127,14 @@ static void sprechblase(const char *text, int wer, int zipfel_x, int zipfel_y, i
     for (i = 0; i < n; i++) text_roh(16, y0 + 3 + i * 16, zeile[i], F_LINIE, 1);
 }
 
-/* ---------- Funkbild: kleiner Bildschirm oben rechts mit Knopf oder Saturn ---------- */
+/* ---------- Funkbild: kleiner Bildschirm oben rechts mit Orion oder Saturn ---------- */
 static unsigned char fb_rette[W * H];
 static void funkbild(int wer, int mund, int redet)
 {
     int x0 = 226, y0 = 80, w = 88, h = 60, y;
     memcpy(fb_rette, fb, sizeof fb_rette);
     rechteck(x0, y0, w, h, P_HIMMEL + 2);
-    if (wer == WER_KNOPF) knopf_zeichnen(x0 + 46, y0 + 128, mund, redet, 0);
+    if (wer == WER_ORION) knopf_zeichnen(x0 + 46, y0 + 128, mund, redet, 0);
     else saturn_zeichnen(x0 + 44, y0 + 34, 22, 0.0f, mund, 0);
     for (y = 0; y < h; y += 2) { int x; for (x = 0; x < w; x += 3) if (((x + y + (int)tick_nr) % 13) == 0) px(x0 + x, y0 + y, P_HIMMEL + 30); }
     /* ausserhalb des Fensters wiederherstellen */
@@ -156,15 +156,15 @@ static const Buehne BUEHNE[SZ_SCHLUSS + 1] = {
     /* maerchen  */ {BG_WELTALL, 10, 0, 0, 0, 0, 170, 86, 44, -1},
     /* anfang    */ {BG_STERNWARTE, 7, 70, 116, 236, 0, 0, 0, 0, -1},
     /* ballon    */ {BG_DORF, 1, 0, 226, 0, 0, 0, 0, 0, -1},
-    /* wolken    */ {BG_WOLKEN, 2, 0, 0, 0, 0, 0, 0, 0, WER_KNOPF},
-    /* rakete    */ {BG_BERG, 3, 104, 130, 0, 0, 0, 0, 0, WER_KNOPF},
+    /* wolken    */ {BG_WOLKEN, 2, 0, 0, 0, 0, 0, 0, 0, WER_ORION},
+    /* rakete    */ {BG_BERG, 3, 104, 130, 0, 0, 0, 0, 0, WER_ORION},
     /* weltall   */ {BG_WELTALL, 4, 0, 0, 0, 0, 0, 0, 0, -1},
     /* saturn    */ {BG_WELTALL, 5, 0, 0, 0, 0, 210, 124, 50, -1},
-    /* landung   */ {BG_MONDNAH, 4, 0, 0, 0, 0, 0, 0, 0, WER_KNOPF},
+    /* landung   */ {BG_MONDNAH, 4, 0, 0, 0, 0, 0, 0, 0, WER_ORION},
     /* mond      */ {BG_MOND, 6, 110, 156, 0, 0, 0, 0, 0, -1},
-    /* hoehle    */ {BG_HOEHLE, 8, 60, 104, 0, 180, 0, 0, 0, WER_KNOPF},
+    /* hoehle    */ {BG_HOEHLE, 8, 60, 104, 0, 180, 0, 0, 0, WER_ORION},
     /* rueckgabe */ {BG_WELTALL, 5, 0, 0, 0, 0, 210, 122, 44, -1},
-    /* party     */ {BG_MOND, 9, 90, 140, 0, 200, 0, 0, 0, WER_KNOPF},
+    /* party     */ {BG_MOND, 9, 90, 140, 0, 200, 0, 0, 0, WER_ORION},
     /* schluss   */ {BG_WELTALL, 10, 0, 0, 0, 0, 0, 0, 0, -1},
 };
 static float g_ringe;          /* Saturnringe in der Szene (0..1) */
@@ -245,8 +245,8 @@ static void geschichte_zeichnen(void)
     case BG_DORF: dorf_hg(0); break;
     case BG_WOLKEN: wolken_hg(t * 0.3f); break;
     case BG_BERG: berg_hg(250); break;
-    case BG_MONDNAH: weltraum_hg(t * 0.1f); fkreis(160, 330, 220, P_MOND + 9); for (i = 0; i < 8; i++) fellipse(20 + i * 42, 130 + (i % 3) * 18, 10 + i % 3 * 4, 3, P_MOND + 6); break;
-    case BG_MOND: mond_hg(0); rechteck(0, 160, W, 40, P_MOND + 8); for (i = 0; i < 6; i++) fellipse(30 + i * 55, 172 + (i & 1) * 12, 12, 3, P_MOND + 5); break;
+    case BG_MONDNAH: mondnah_hg(t * 0.1f); break;
+    case BG_MOND: mond_hg(t * 0.2f); break;
     default: hoehle_hg(g_szene == SZ_HOEHLE); break;
     }
     /* Szenen-Bilder */
@@ -297,7 +297,7 @@ static void geschichte_zeichnen(void)
         saturn_zeichnen(b->saturn_x, b->saturn_y, b->saturn_r, g_ringe, wer == WER_SATURN ? mund : -1, g_szene == SZ_MAERCHEN && g_ringe > 0.5f ? 2 : laune);
         if (wer == WER_SATURN) { zx = b->saturn_x; zy = b->saturn_y - b->saturn_r; }
     }
-    if (b->knopf_x) { knopf_zeichnen(b->knopf_x, 186, wer == WER_KNOPF ? mund : 0, wer == WER_KNOPF, 0); if (wer == WER_KNOPF) { zx = b->knopf_x - 10; zy = 86; } }
+    if (b->knopf_x) { knopf_zeichnen(b->knopf_x, 186, wer == WER_ORION ? mund : 0, wer == WER_ORION, 0); if (wer == WER_ORION) { zx = b->knopf_x - 10; zy = 86; } }
     if (b->luno_x) {
         int froh = g_szene == SZ_PARTY ? 2 : (g_satz >= 0 && saetze[g_satz].nr >= 30) ? 1 : 0;
         luno_zeichnen(b->luno_x, 188, 2, wer == WER_LUNO ? mund : 0, wer == WER_LUNO, froh);
@@ -307,7 +307,7 @@ static void geschichte_zeichnen(void)
     if (b->kosmo_x) { kosmo_zeichnen(b->kosmo_x, 188, 1, wer == WER_KOSMO ? mund : 0, wer == WER_KOSMO, g_szene == SZ_PARTY || g_szene == SZ_ANFANG); if (wer == WER_KOSMO) { zx = b->kosmo_x; zy = 140; } }
     if (b->funk >= 0) {
         int fw = b->funk;
-        if (g_szene == SZ_HOEHLE || g_szene == SZ_PARTY) { if (wer != WER_KNOPF) fw = -1; }
+        if (g_szene == SZ_HOEHLE || g_szene == SZ_PARTY) { if (wer != WER_ORION) fw = -1; }
         if (fw >= 0) { funkbild(fw, wer == fw ? mund : 0, wer == fw); if (wer == fw) { zx = 270; zy = 78; } }
     }
     if (wer == WER_SATURN && g_szene == SZ_ANFANG) { zx = 60; zy = 84; }
