@@ -13,6 +13,7 @@ static float sx, sy, svx, svy;            /* Merle: Bildschirmposition (Mond: We
 static int unverw, flamm_t, e_fertig, e_t, ringstuecke, spur_gesagt;
 static int countdown, lande_versuche, landung_ok, hoppla_t, pad_x, ruf_halb, ruf_fast, ruf_sterne;
 static int e_hilfe;                        /* Ziffer fuer den Countdown */
+static float s3h;                          /* Saturn in 3D: Hoehe der Rakete */
 
 static int obj(int typ, float x, float y)
 {
@@ -99,6 +100,8 @@ static void etappe_bauen(int n)
             else if (z < 8) { int k; for (k = 0; k < 3; k++) obj(O_RING, x + k * 22, 40 + zuf(120)); }
             else sternbogen(x, 40 + zuf(120), 4, 0);
         }
+        for (i = 0; i < no; i++)        /* 3D: was zusammen gehoert, fliegt auf gleicher Hoehe */
+            if (ob[i].typ != O_ASTEROID) ob[i].t = ob[i].t / 200 * 200 + ((int)(ob[i].x / 120) * 67) % 200;
         break;
     case E_LANDUNG:
         laenge = 1;
@@ -143,6 +146,8 @@ static void etappe_start(int n)
     else if (n == E_LANDUNG) { sx = 160; sy = 30; }
     else if (n == E_MOND) { sx = 60; sy = 168; }
     else { sx = 80; sy = 100; }
+    s3h = 0;
+    if (n == E_SATURN) sy = 105;
     etappe_bauen(n);
     teilchen_weg();
     musik_wahl(n <= E_BALLON ? 1 : n == E_WOLKEN ? 2 : n == E_RAKETE ? 3 : n == E_SATURN ? 5 : n == E_MOND ? 6 : 4);
@@ -222,6 +227,83 @@ static void rakete_bewegen(const Eingabe *e, float v, float x0, float x1, float 
     if (sy > y1) sy = y1;
 }
 
+/* ---------- Saturn-Etappe in 3D: hinter der Rakete her ----------
+   Die Strecke ist dieselbe wie in der Seitenansicht: o->x ist die Tiefe, o->y die Seite links/rechts,
+   die Hoehe kommt aus o->t. Merle steuert mit allen vier Pfeilen (sy = seitlich, s3h = Hoehe). */
+#define D3_VORN 40.0f                      /* so weit vor der Kamera fliegt die Rakete */
+#define D3_D0 70.0f
+static float d3_seite(float y) { return (y - 105) / 75.0f; }
+static float d3_hoehe(const Obj *o) { return ((o->t % 200) - 100) / 125.0f; }
+static int d3_bx(float seite, float z) { return 160 + (int)(seite * 120 / z); }
+static int d3_by(float hoehe, float z) { return 104 + (int)(hoehe * 64 / z); }
+static void saturn3d_tick(const Eingabe *e)
+{
+    int i;
+    float ps = d3_seite(sy), ph = s3h;
+    kam += tempo;
+    if (e->links) sy -= 1.7f;
+    if (e->rechts) sy += 1.7f;
+    if (e->hoch) s3h -= 0.022f;
+    if (e->runter) s3h += 0.022f;
+    if (sy < 30) sy = 30;
+    if (sy > 180) sy = 180;
+    if (s3h < -0.8f) s3h = -0.8f;
+    if (s3h > 0.8f) s3h = 0.8f;
+    for (i = 0; i < no; i++) {
+        Obj *o = &ob[i];
+        float d, ds, dh;
+        if (o->weg) continue;
+        o->y += o->vy * 0.5f;
+        if (o->y < 30 || o->y > 180) o->vy = -o->vy;
+        d = o->x - kam - D3_VORN;
+        if (d > tempo * 0.5f || d < -tempo * 0.5f - 0.01f) continue;       /* nur im Moment des Vorbeiflugs */
+        ds = d3_seite(o->y) - ps; dh = d3_hoehe(o) - ph;
+        if (ist_hindernis(o->typ)) { float rr = (o->r + 4) / 70.0f; if (ds * ds + dh * dh < rr * rr) autsch_merle(); }
+        else if (ds * ds + dh * dh < 0.26f * 0.26f) einsammeln(o, d3_bx(d3_seite(o->y), 1), d3_by(d3_hoehe(o), 1));
+    }
+    if (!spur_gesagt && kam > laenge * 0.88f) { spur_gesagt = 1; kosmo_sagt(SZ_SPUR_MOND); }
+    if (kam >= laenge) { e_fertig = 1; ton(T_ZIEL); }
+}
+static void saturn3d_zeichnen(int blink)
+{
+    int i;
+    float f = kam / laenge;
+    weltraum_hg(kam * 0.2f);
+    sterne3d(160, 104, tempo * 0.004f, 1);
+    saturn_zeichnen(160, 92, 10 + (int)(f * f * 60), 0.0f, -1, 0);          /* das Ziel wird immer groesser */
+    for (i = no - 1; i >= 0; i--) {                                         /* von hinten nach vorn malen */
+        Obj *o = &ob[i];
+        float d = o->x - kam - D3_VORN, z, sk;
+        int x, y;
+        if (o->weg || d < -D3_D0 * 0.7f || d > 700) continue;
+        z = (d + D3_D0) / D3_D0; sk = 1.0f / z;
+        x = d3_bx(d3_seite(o->y), z); y = d3_by(d3_hoehe(o), z);
+        switch (o->typ) {
+        case O_ASTEROID: asteroid_zeichnen(x, y, (int)(o->r * 1.6f * sk), (int)tick_nr + o->t); break;
+        case O_RING: {
+            int rx = (int)(14 * sk) + 1, ry = (int)(6 * sk) + 1;
+            fellipse(x, y, rx + 1, ry + 1, F_LINIE); fellipse(x, y, rx, ry, P_EIS + 4);
+            if (rx > 3) { fellipse(x, y, rx - 2, ry - 2 > 0 ? ry - 2 : 1, P_EIS + 7); fellipse(x, y, rx * 2 / 3, ry / 2, F_DUNKEL); }
+            if (((tick_nr + o->t) % 30) < 6) leuchten(x, y, rx + 4, L_HELL, 1);
+            break;
+        }
+        case O_STERN: {
+            int k = (int)(7 * sk) + 1;
+            linie(x - k, y, x + k, y, F_GELB); linie(x, y - k, x, y + k, F_GELB);
+            fkreis(x, y, k / 2, F_GELB); px(x, y, F_WEISS);
+            if (k > 3) leuchten(x, y, k + 3, L_WARM, 1);
+            break;
+        }
+        default: break;
+        }
+    }
+    if (!blink) {
+        int bx = d3_bx(d3_seite(sy), 1), by = d3_by(s3h, 1);
+        schatten_weich(bx, by + 30, 10, 2);
+        rakete_hinten(bx, by, 12, 1);
+    }
+}
+
 /* ---------- Takt ---------- */
 static int etappe_tick(const Eingabe *e)
 {
@@ -290,7 +372,10 @@ static int etappe_tick(const Eingabe *e)
         if (kam >= laenge) { e_fertig = 1; ton(T_ZIEL); }
         break;
 
-    case E_WELTALL: case E_SATURN:
+    case E_SATURN:
+        saturn3d_tick(e);
+        break;
+    case E_WELTALL:
         kam += tempo;
         rakete_bewegen(e, 1.6f, 24, 250, 26, 184);
         for (i = 0; i < no; i++) {
@@ -559,10 +644,13 @@ static void etappe_zeichnen(void)
         if (!blink) rakete_zeichnen((int)sx, (int)sy, 0, 2, 0);
         break;
     }
-    case E_WELTALL: case E_SATURN:
+    case E_SATURN:
+        saturn3d_zeichnen(blink);
+        break;
+    case E_WELTALL:
         weltraum_hg(kam);
-        if (etappe == E_SATURN) saturn_zeichnen(330 - (int)(kam * 0.04f), 110, 70, 0.0f, -1, 0);
-        else erde_zeichnen(300 - (int)(kam * 0.02f), 170, 60);
+        sterne3d(330, 104, 0.004f, 0);                       /* Sterne kommen aus der Tiefe vorne rechts */
+        erde_zeichnen(300 - (int)(kam * 0.02f), 170, 60);
         obj_zeichnen_seite();
         if (!blink) rakete_zeichnen((int)sx, (int)sy, 1, 1, 0);
         break;
@@ -630,7 +718,7 @@ static void etappe_zeichnen(void)
     if (e_t < 150 && etappe != E_LANDUNG) {
         static const char *const hilfe[ETAPPEN] = {
             "\x18 = Feuer: der Ballon steigt", "Gewitterwolken ausweichen!", "", "\x18\x19\x1b\x1a = fliegen",
-            "Ringstücke einsammeln!", "", "\x1b\x1a laufen   \x18 = Mondsprung"};
+            "\x18\x19\x1b\x1a fliegen: Ringstücke einsammeln!", "", "\x1b\x1a laufen   \x18 = Mondsprung"};
         text_mitte(186, hilfe[etappe], F_WEISS, 1);
     }
     if (etappe == E_LANDUNG && e_t < 300) text_mitte(186, "\x18 = bremsen  \x1b\x1a = lenken  Ganz sanft!", F_WEISS, 1);
@@ -644,7 +732,24 @@ static void etappe_auto(Eingabe *e)
     int i;
     if (zustand != Z_ETAPPE) return;
     switch (etappe) {
-    case E_BALLON: case E_WOLKEN: case E_WELTALL: case E_SATURN: {
+    case E_SATURN: {
+        float zs = d3_seite(sy), zh = s3h, beste = 1e9f;
+        int gefahr = 0;
+        for (i = 0; i < no; i++) {
+            Obj *o = &ob[i];
+            float d = o->x - kam - D3_VORN;
+            if (o->weg || d < 0 || d > 160) continue;
+            if (ist_hindernis(o->typ)) {
+                float ds = d3_seite(o->y) - d3_seite(sy), dh = d3_hoehe(o) - s3h, rr = (o->r + 10) / 70.0f;
+                if (d < 90 && ds * ds + dh * dh < rr * rr) { zs = d3_seite(o->y) > 0 ? d3_seite(o->y) - rr * 1.5f : d3_seite(o->y) + rr * 1.5f; zh = d3_hoehe(o) > 0 ? -0.5f : 0.5f; gefahr = 1; break; }
+            } else if (d < beste) { beste = d; zs = d3_seite(o->y); zh = d3_hoehe(o); }
+        }
+        (void)gefahr;
+        if (d3_seite(sy) < zs - 0.03f) e->rechts = 1; else if (d3_seite(sy) > zs + 0.03f) e->links = 1;
+        if (s3h < zh - 0.03f) e->runter = 1; else if (s3h > zh + 0.03f) e->hoch = 1;
+        break;
+    }
+    case E_BALLON: case E_WOLKEN: case E_WELTALL: {
         float ziel = 90, beste = 1e9f;
         int ballon = etappe <= E_WOLKEN;
         for (i = 0; i < no; i++) {

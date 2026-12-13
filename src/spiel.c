@@ -514,6 +514,7 @@ static void ablauf_weiter(void)
 
 #include "figuren.c"
 #include "hintergrund.c"
+#include "drei_d.c"
 #include "geschichte.c"
 #include "karte.c"
 #include "etappen.c"
@@ -581,12 +582,9 @@ static void titel_zeichnen(void)
     int i;
     float t = (float)tick_nr;
     weltraum_hg(t * 0.3f);
+    sterne3d(160, 90, 0.003f, 0);                          /* Sterne kommen langsam aus der Tiefe */
     saturn_zeichnen(258, 52, 26, 0.0f, 0, 1);
-    {   /* Erde unten links */
-        fkreis(30, 214, 60, P_ERDE + 3);
-        fkreis(24, 206, 52, P_ERDE + 5);
-        fellipse(10, 170, 14, 6, P_ERDE + 12); fellipse(50, 182, 18, 7, P_ERDE + 11);
-    }
+    globus(30, 210, 56, t / 1500.0f, 0);                   /* die Erde dreht sich */
     {   /* Mond mit Luno-Ohren */
         fkreis(54, 40, 16, P_MOND + 11);
         fkreis(48, 36, 3, P_MOND + 8); fkreis(60, 46, 4, P_MOND + 8); fkreis(58, 31, 2, P_MOND + 8);

@@ -149,6 +149,7 @@ static void rk_px(int u, int v, int c)          /* u: entlang der Flugrichtung, 
         for (i = 0; i < rk_s; i++) {
             if (rk_dir == 0) px(rk_cx + v * rk_s + i, rk_cy - u * rk_s - j, c);
             else if (rk_dir == 2) px(rk_cx - u * rk_s - i, rk_cy + v * rk_s + j, c);   /* nach links */
+            else if (rk_dir == 3) px(rk_cx + v * rk_s + i, rk_cy + u * rk_s + j, c);   /* nach unten */
             else px(rk_cx + u * rk_s + i, rk_cy + v * rk_s + j, c);
         }
 }
