@@ -66,7 +66,6 @@ static int outro_tick(const Eingabe *e, int abbruch)
     if (typ == T_PARTY && ztimer % 35 == 0) feuerwerk_rakete(40 + zuf(240), 30 + zuf(60));
     if ((typ == T_GRUPPE || typ == T_NAH_JUBEL) && ztimer % 45 == 0) feuerwerk_rakete(40 + zuf(240), 30 + zuf(50));
     if (typ == T_RINGE && ztimer % 20 == 0) glitzer(80 + zuf(160), 50 + zuf(100), 3);
-    if (typ == T_KOSMO_FENSTER && ztimer % 25 == 0) glitzer(110 + zuf(100), 40 + zuf(100), 2);
     if (typ == T_MURMEL && o_ms > 74500 && ztimer % 15 == 0) glitzer(160 + zuf(30) - 15, 90 + zuf(30) - 15, 2);
     (void)e;
     if (abbruch || o_ms >= OUTRO_LAENGE) { pal_hell = 64; return 1; }
@@ -138,11 +137,24 @@ static void o_wackeln(int st)
     if (dx) for (y = 0; y < H; y++) { if (dx > 0) memmove(fb + y * W + dx, fb + y * W, (size_t)(W - dx)); else memmove(fb + y * W, fb + y * W - dx, (size_t)(W + dx)); }
 }
 
+/* ganzes Bild um n Zeilen nach oben schieben */
+static void o_hoch(int n) { memmove(fb, fb + n * W, (size_t)(W * (H - n))); }
 /* Raketenhuelle mit rundem Fenster: alles ausserhalb des Kreises wird Blech */
+static void o_innen(void);
+static int o_innensicht;          /* 1 = wir schauen von drinnen hinaus */
 static void o_fenster(int cx, int cy, int r)
 {
     int x, y;
     licht_pruefen();
+    if (o_innensicht) {
+        static unsigned char rette[W * H];
+        memcpy(rette, fb, sizeof rette);
+        o_innen();
+        for (y = 0; y < H; y++) for (x = 0; x < W; x++) { int dx = x - cx, dy = y - cy; if (dx * dx + dy * dy < r * r) fb[y * W + x] = rette[y * W + x]; }
+        for (y = 0; y < H; y++) for (x = 0; x < W; x++) { int dx = x - cx, dy = y - cy, d = dx * dx + dy * dy; if (d >= r * r && d < (r + 8) * (r + 8)) fb[y * W + x] = d < (r + 2) * (r + 2) || d >= (r + 6) * (r + 6) ? F_LINIE : (dx + dy) < 0 ? F_GRAU : F_GRAU2; }
+        for (x = 0; x < 12; x++) { float a = x * 0.5236f; fkreis(cx + (int)(cosf(a) * (r + 4)), cy + (int)(sinf(a) * (r + 4)), 1, F_SCHNEE3); }
+        return;
+    }
     for (y = 0; y < H; y++)
         for (x = 0; x < W; x++) {
             int dx = x - cx, dy = y - cy, d = dx * dx + dy * dy, c;
@@ -317,10 +329,11 @@ static void o_daumen(int x, int y)
 static void o_figuren_reihe(int gy, int tanz)
 {
     int hopp = tanz ? (int)(fabsf(sinf(tick_nr * 0.15f)) * 5) : 0;
-    knopf_zeichnen(276, gy, 0, 0, tanz);
-    luno_zeichnen(214, gy - hopp, 1, 0, 0, 2);
-    kosmo_zeichnen(160, gy - hopp, 1, 0, 0, 1);
+    luno_zeichnen(184, gy - hopp, 1, 0, 0, 2);
+    kosmo_zeichnen(140, gy - hopp, 1, 0, 0, 1);
     merle_astronaut(96, gy - (tanz && (tick_nr / 18) & 1 ? 6 : 0), tanz ? ((tick_nr / 18) & 1 ? 2 : 4) : 4, 0);
+    o_hoch(10);
+    funkbild(WER_ORION, (tick_nr / 10) & 1, tanz);       /* Orion ist auf der Erde und feiert per Funk mit */
 }
 static void o_bubble(int x, int y, const char *s)
 {
@@ -330,6 +343,7 @@ static void o_bubble(int x, int y, const char *s)
     text_roh(x - w / 2 + 6, y + 3, s, F_LINIE, 1);
 }
 
+static int o_tz;          /* Teilchen schon gezeichnet */
 static void outro_zeichnen(void)
 {
     float t = o_t(), a = o_anteil();
@@ -340,9 +354,9 @@ static void outro_zeichnen(void)
         int n = (int)strlen(WORT);
         weltraum_hg(o_ms * 0.004f);
         o_sternschnuppe(0); o_sternschnuppe(3);
-        erde_zeichnen(262, 140, 26);
-        saturn_zeichnen(52, 48, 12, 1.0f, -1, 2);
-        mond_klein(206, 146, 9);
+        erde_zeichnen(292, 146, 18);
+        saturn_zeichnen(48, 50, 12, 0.0f, -1, 0);           /* am Anfang hat Saturn seine Ringe noch nicht */
+        mond_klein(30, 140, 8);
         if (o_ms > 2000) { int y = 56 - (o_ms < 2600 ? (int)((2600 - o_ms) / 10) : 0); text_mitte(y, "Merles", F_PINK, 2); }
         for (i = 0; i < n; i++) {
             long t0 = 3200 + i * 140;
@@ -391,7 +405,9 @@ static void outro_zeichnen(void)
         o_erde_lacht(160, 94 + (int)(a * 10), 60 - (int)(a * 44), 0);
         satellit_zeichnen(60 + (int)(a * 200), 60 + (int)(a * 30));
         mond_klein(200 - (int)(a * 30), 60, 6);
+        o_innensicht = 1;
         o_fenster(160, 94, 70);
+        o_innensicht = 0;
         o_glas(160, 94, 70);
         break;
     case T_KOSMO_FENSTER:   /* Kosmo sitzt drinnen und winkt durchs Fenster */
@@ -417,11 +433,15 @@ static void outro_zeichnen(void)
     case T_MURMEL: {    /* die Erde wird zur Murmel ... und lacht */
         int r = 70 - (int)((a < 0.6f ? a / 0.6f : 1.0f) * 46);
         float lacht = o_ms > 73500 ? (o_ms - 73500) / 1200.0f : 0;
+        float wr = t * 0.6f, wm = t * 0.9f + 1.0f;
+        int rdir = -sinf(wr) >= 0 ? 1 : 2;
         weltraum_hg(o_ms * 0.005f);
+        if (sinf(wm) < 0) mond_klein((int)(160 + cosf(wm) * (r + 30)), (int)(94 + sinf(wm) * 14), 5);
+        if (sinf(wr) < 0) rakete_zeichnen((int)(160 + cosf(wr) * 110), (int)(94 + sinf(wr) * 40), rdir, 1, 0);
         o_erde_lacht(160, 94, r, lacht > 1 ? 1 : lacht);
         leuchten(160, 94, r + 14, L_KALT, 1);
-        mond_klein((int)(160 - cosf(t * 0.9f) * (r + 30)), (int)(94 - sinf(t * 0.9f) * 14), 5);
-        rakete_zeichnen((int)(160 + cosf(t * 0.6f) * 110), (int)(94 + sinf(t * 0.6f) * 40), 1, 1, 0);
+        if (sinf(wm) >= 0) mond_klein((int)(160 + cosf(wm) * (r + 30)), (int)(94 + sinf(wm) * 14), 5);
+        if (sinf(wr) >= 0) rakete_zeichnen((int)(160 + cosf(wr) * 110), (int)(94 + sinf(wr) * 40), rdir, 1, 0);
         break;
     }
     case T_SATURN_TRAURIG:
@@ -436,12 +456,15 @@ static void outro_zeichnen(void)
         knopf_zeichnen(250, 172 - o_hopp(2), 0, 0, 0);
         kosmo_zeichnen(160, 168 - o_hopp(3), 1, 0, 0, 1);
         merle_astronaut(100, 168 - o_hopp(3), 4, 0);
+        o_hoch(10);
+        tab_bild(L_WARM, 10);                               /* Erinnerung: warm getoent */
         for (i = 0; i < 3; i++) { int hy = 120 - (int)((o_ms / 20 + i * 40) % 100); if (hy > BALKEN) bild(&D_HERZ, 130 + i * 30, hy); }
         break;
     case T_KOMET:
         weltraum_hg(o_ms * 0.05f);
         komet_zeichnen(330 - (int)(a * 420), 20 + (int)(a * 120));
         if (ztimer % 2 == 0) teilchen(330 - a * 420 + 10, 20 + a * 120, 1.0f + zuff(), (zuff() - 0.5f), zuf(2) ? P_EIS + 7 : P_GOLD + 6, 40, 3);
+        teilchen_zeichnen(); o_tz = 1;                      /* Funken gehoeren zum Kometen, also hinter die Rakete */
         rakete_zeichnen(100, 110 + (int)(sinf(t * 2.0f) * 6), 1, 1, 1);
         break;
     case T_STEUER:      /* "ich halt mich gut am Steuer, ganz ruhig, ganz steif" */
@@ -470,7 +493,6 @@ static void outro_zeichnen(void)
         o_innen();
         merle_nah(160, 86, -2, -3, m, 0, 1, 0);
         o_fenster(160, 94, 70);
-        for (i = 0; i < 5; i++) { int kx = 260 - (int)((o_ms / 25 + i * 60) % 260), ky = 60 + i * 18; if (kx > 92 && kx < 228) fkreis(kx, ky, 1, F_KAROTTE); }
         o_glas(160, 94, 70);
         for (i = 0; i < 3; i++) if (t > 1.0f + i * 1.2f) text_roh(236 + i * 22, 34 + (i & 1) * 12 + (int)(sinf(t * 3 + i) * 2), "?", F_GELB, 2);
         break;
@@ -497,6 +519,7 @@ static void outro_zeichnen(void)
         kosmo_zeichnen(80, 170, 1, 0, 0, 0);
         kosmo_schritt = -1;
         schatten_weich(120, 171, 9, 2); schatten_weich(80, 171, 8, 2);
+        o_hoch(10);
         break;
     case T_MURMEL_HAND: {   /* "die Erde wird zur Murmel": Merle haelt sie zwischen zwei Fingern */
         int ex = 222, ey = 66;
@@ -522,6 +545,7 @@ static void outro_zeichnen(void)
         luno_zeichnen(200, 172, 1, 0, 0, 2);
         kosmo_zeichnen(150, 172 - o_hopp(3), 1, 0, 0, 1);
         merle_astronaut(100, 172, 4, 0);
+        o_hoch(12);
         for (i = 0; i < 3; i++) { int hy = 120 - (int)((o_ms / 22 + i * 36) % 90); if (hy > BALKEN) bild(&D_HERZ, 150 + i * 16, hy); }
         break;
     case T_GAEHNEN:     /* "Und wenn ich mal ganz muede bin, dann schau ich zu der Erde hin" */
@@ -530,7 +554,7 @@ static void outro_zeichnen(void)
         else merle_nah(160, 86, 3, 3, m, 1, 0, 0);
         o_fenster(160, 94, 70);
         o_glas(160, 94, 70);
-        if (t >= 3.0f) erde_zeichnen(282, 150, 12);
+        if (t >= 3.0f) { erde_zeichnen(206, 136, 7); tab_ellipse(206, 136, 8, 8, L_HELL, 2); }   /* die Erde spiegelt sich in der Scheibe */
         break;
     case T_DORF_NACHT:
         dorf_hg(0);
@@ -554,12 +578,14 @@ static void outro_zeichnen(void)
         kosmo_zeichnen(150, 170 - o_hopp(2), 1, 0, 0, 0);
         luno_zeichnen(196, 170, 1, 0, 0, 1);
         moehre_zeichnen(212, 150);
+        o_hoch(10);
         o_sternschnuppe(5);
         schatten_weich(120, 171, 14, 2);
         break;
     case T_NAH_JUBEL:   /* Grossaufnahme im Helm, dahinter Feuerwerk */
         weltraum_hg(o_ms * 0.004f);
         teilchen_zeichnen();
+        rechteck(0, 150, W, 16, P_MOND + 6); linie(0, 150, W, 150, P_MOND + 10);
         merle_nah(160, 80, (int)(sinf(t) * 2), -2, m, 0, 0, 1);
         break;
     case T_PARTY:
@@ -616,7 +642,7 @@ static void outro_zeichnen(void)
                 switch (i) {                /* kleine Bilder neben den Namen */
                 case 4: merle_kopf(290, y + 1, 1); break;
                 case 5: kosmo_zeichnen(30, y + 16, 1, 0, 0, 1); break;
-                case 6: rakete_zeichnen(284, y + 8, 1, 0, 0); break;
+                case 6: fkreis(290, y + 7, 7, F_LINIE); fkreis(290, y + 7, 6, F_ANZUG); fellipse(290, y + 7, 4, 3, F_GOLD); px(288, y + 5, F_WEISS); vlinie(290, y - 4, y, F_GRAU); px(290, y - 5, F_ROT); break;
                 case 7: luno_zeichnen(30, y + 16, 1, 0, 0, 1); break;
                 case 8: saturn_zeichnen(290, y + 8, 7, 1.0f, -1, 2); break;
                 case 16: bild(&D_HERZ, 240, y + 4); bild(&D_HERZ, 70, y + 4); break;
@@ -628,7 +654,8 @@ static void outro_zeichnen(void)
         break;
     }
     }
-    if (o_typ() != T_NAH_JUBEL && o_typ() != T_AUFSTIEG) teilchen_zeichnen();
+    if (!o_tz && o_typ() != T_NAH_JUBEL && o_typ() != T_AUFSTIEG) teilchen_zeichnen();
+    o_tz = 0;
     o_kreisblende();
     /* Kinobalken und Untertitel */
     rechteck(0, 0, W, BALKEN, F_SCHWARZ);

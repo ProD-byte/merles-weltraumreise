@@ -155,7 +155,7 @@ typedef struct { int bg, musik, merle_x, kosmo_x, knopf_x, luno_x, saturn_x, sat
 static const Buehne BUEHNE[SZ_SCHLUSS + 1] = {
     /* maerchen  */ {BG_WELTALL, 10, 0, 0, 0, 0, 170, 86, 44, -1},
     /* anfang    */ {BG_STERNWARTE, 7, 70, 116, 236, 0, 0, 0, 0, -1},
-    /* ballon    */ {BG_DORF, 1, 0, 226, 0, 0, 0, 0, 0, -1},
+    /* ballon    */ {BG_DORF, 1, 0, 0, 0, 0, 0, 0, 0, -1},     /* Kosmo sitzt schon mit Merle im Korb */
     /* wolken    */ {BG_WOLKEN, 2, 0, 0, 0, 0, 0, 0, 0, WER_ORION},
     /* rakete    */ {BG_BERG, 3, 104, 130, 0, 0, 0, 0, 0, WER_ORION},
     /* weltall   */ {BG_WELTALL, 4, 0, 0, 0, 0, 0, 0, 0, -1},
@@ -258,7 +258,7 @@ static void geschichte_zeichnen(void)
             for (k = 0; k < 3; k++) kreislinie(hx + 10, hy - 2, 6 + k, P_EIS + 4 + k);
         }
         break;
-    case SZ_BALLON: ballon_zeichnen(120, 124, (tick_nr / 30) & 1, 0); break;
+    case SZ_BALLON: ballon_zeichnen(120, 124, (tick_nr / 30) & 1, 0); zx = 128; zy = 96; break;
     case SZ_WOLKEN: ballon_zeichnen(120, 104 + (int)(sinf(t * 0.03f) * 4), (tick_nr / 40) % 3 == 0, 0); zx = 126; zy = 76; break;
     case SZ_RAKETE: rakete_zeichnen(256, 92, 0, 0, 1); break;
     case SZ_WELTALL: rakete_zeichnen(120 + (int)(sinf(t * 0.02f) * 10), 110, 1, 1, 1); zx = 120; zy = 96; break;
