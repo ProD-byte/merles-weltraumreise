@@ -348,15 +348,22 @@ static void merle_nah(int cx, int cy, int bx, int by, int mund, int lid, int fra
     if (merle_jacke) o_jacke(cx, cy + 48, 58, 50);
     else { oval(cx, cy + 82, 60, 30, F_LINIE, F_ANZUG); ellipse_licht(cx, cy + 82, 60, 30); rechteck(cx - 18, cy + 50, 36, 6, F_GRAU); rahmen(cx - 18, cy + 50, 36, 6, F_LINIE); fkreis(cx - 30, cy + 66, 5, F_BLAU); }
     rechteck(cx - 8, cy + 32, 16, 18, F_HAUT2); vlinie(cx - 9, cy + 32, cy + 49, F_LINIE); vlinie(cx + 8, cy + 32, cy + 49, F_LINIE);
-    /* Gesicht: rundes Kindergesicht */
-    oval(cx, cy + 4, 31, 36, F_LINIE, F_HAUT);
-    for (y = -34; y <= 38; y++)
-        for (x = 16; x <= 31; x++) {
-            long d = (long)x * x * 36 * 36 + (long)y * y * 31 * 31;
-            int yy = cy + 4 + y, xx = cx + x;
-            if ((unsigned)yy >= H || (unsigned)xx >= W) continue;
-            if (d < (long)30 * 30 * 36 * 36 && d > (long)27 * 27 * 36 * 36 && fb[yy * W + xx] == F_HAUT && y > -20) fb[yy * W + xx] = F_HAUT2;
+    /* Gesicht nach Foto: oval, volle Wangen, rundes Kinn */
+    {
+        int bb[80];
+        for (y = -32; y <= 40; y++) {
+            float q = y < 8 ? (float)(y - 8) / 40.0f : (float)(y - 8) / 33.0f, w = 1.0f - q * q;
+            bb[y + 32] = w > 0 ? (int)(30.0f * sqrtf(w) * (y > 8 ? 1.0f - 0.18f * q : 1.0f) + 0.5f) : 0;
         }
+        for (y = -32; y <= 40; y++) {
+            int b = bb[y + 32], bn = y < 40 ? bb[y + 33] : 0;
+            for (x = -b; x <= b; x++) {
+                int c = (abs(x) >= b - 1 || abs(x) > bn - 1) ? F_LINIE : F_HAUT;
+                if (c == F_HAUT && x > b - 5 && y > -18 && y < 26) c = F_HAUT2;          /* Schatten rechte Seite */
+                px(cx + x, cy + y, c);
+            }
+        }
+    }
     /* Haare vorn ueber den Schultern */
     if (helm) memcpy(mn_rette, fb, sizeof mn_rette);
     for (i = 0; i < 2; i++) {
@@ -399,31 +406,39 @@ static void merle_nah(int cx, int cy, int bx, int by, int mund, int lid, int fra
         int ex = cx + (i ? 13 : -13), hoch = frage && i == 0 ? 4 : 0;
         for (x = -5; x <= 5; x++) px(ex + x, cy - 8 - hoch + (x * x) / 10 + (i ? 1 : 0), F_HAAR2);
     }
-    /* Augen: gross, braun */
+    /* Augen nach Foto: mandelfoermig, beim Lachen von unten zusammengedrueckt, fast schwarzbraun */
     for (i = 0; i < 2; i++) {
-        int ex = cx + (i ? 13 : -13), ey = cy + 3;
+        int ex = cx + (i ? 13 : -13), ey = cy + 4, au = i ? 1 : -1;
         if (lid >= 2 || (o_blinzeln() && lid == 0) || (merle_zwinkern && i == 1)) {
-            for (x = -6; x <= 6; x++) { px(ex + x, ey + 1 - (36 - x * x) / 14, F_LINIE); }
-            px(ex - 7, ey + 1, F_LINIE); px(ex + 7, ey + 1, F_LINIE);
+            for (x = -6; x <= 6; x++) px(ex + x, ey - (36 - x * x) / 14, F_LINIE);
+            px(ex + 7 * au, ey + 1, F_LINIE);
             continue;
         }
-        oval(ex, ey, 7, 7, F_LINIE, F_WEISS);
-        fellipse(ex + bx, ey + by + 1, 5, 6, F_HAAR2);
-        fellipse(ex + bx, ey + by + 1, 4, 5, F_BRAUN);
-        fellipse(ex + bx, ey + by + 1, 2, 3, F_LINIE);
-        rechteck(ex + bx - 3, ey + by - 3, 3, 3, F_WEISS);
-        px(ex + bx + 2, ey + by + 3, F_WEISS);
-        for (x = -7; x <= 7; x++) { px(ex + x, ey - 7 + (x * x) / 12, F_LINIE); px(ex + x, ey - 6 + (x * x) / 12, F_LINIE); }   /* Lidstrich */
-        px(ex + (i ? 8 : -8), ey - 6, F_LINIE); px(ex + (i ? 9 : -9), ey - 7, F_LINIE);
-        for (x = -4; x <= 4; x++) px(ex + x, ey + 9 - (x * x) / 8, F_HAUT2);   /* Lachfaeltchen unter dem Auge */
-        if (lid == 1) for (y = ey - 7; y < ey; y++) for (x = -7; x <= 7; x++) if (fb[y * W + ex + x] != F_LINIE || y < ey - 1) px(ex + x, y, y == ey - 1 ? F_LINIE : F_HAUT);
+        for (x = -7; x <= 7; x++) {
+            int ob = ey - 4 + (x * x) / 14, un = ey + 2 - (x * x) / 18;        /* Oberlid gewoelbt, Unterlid hebt sich */
+            for (y = ob; y <= un; y++) px(ex + x, y, F_WEISS);
+        }
+        {   int ix = ex + bx / 2, iy = ey - 1 + by / 3;
+            for (y = -4; y <= 4; y++) for (x = -4; x <= 4; x++) {
+                int xx = ix + x, yy = iy + y, ob = ey - 4 + ((xx - ex) * (xx - ex)) / 14, un = ey + 2 - ((xx - ex) * (xx - ex)) / 18;
+                if (x * x + y * y > 17 || yy < ob || yy > un) continue;
+                px(xx, yy, x * x + y * y <= 5 ? F_LINIE : F_HAAR2);
+            }
+            px(ix - 1, iy - 2, F_WEISS); px(ix - 2, iy - 2, F_WEISS); px(ix + 2, iy + 1, F_WEISS);
+        }
+        for (x = -8; x <= 8; x++) { px(ex + x, ey - 5 + (x * x) / 14, F_LINIE); if (abs(x) < 7) px(ex + x, ey - 6 + (x * x) / 14, F_LINIE); }   /* Wimpernlinie */
+        px(ex + 8 * au, ey - 5, F_LINIE);
+        for (x = -6; x <= 6; x++) px(ex + x, ey + 3 - (x * x) / 18, F_HAUT2);                           /* Unterlid */
+        if (lid == 1) for (y = ey - 6; y < ey - 1; y++) for (x = -8; x <= 8; x++) px(ex + x, y, y == ey - 2 ? F_LINIE : F_HAUT);
     }
     /* Nase, Wangen */
-    px(cx + 2, cy + 13, F_HAUT2); px(cx + 2, cy + 14, F_HAUT2); px(cx + 1, cy + 16, F_HAUT2); px(cx - 1, cy + 16, F_HAUT2); px(cx + 3, cy + 15, F_HAUT2);
-    fellipse(cx - 20, cy + 17, 6, 3, F_WANGE); fellipse(cx + 20, cy + 17, 6, 3, F_WANGE);
+    vlinie(cx + 3, cy + 8, cy + 14, F_HAUT2);                                            /* Nasenruecken im Schatten */
+    for (x = -4; x <= 4; x++) px(cx + x, cy + 17 - (x * x > 9 ? 1 : 0), F_HAUT2);        /* Nasenspitze rund */
+    px(cx - 2, cy + 16, F_HAUT2); px(cx + 2, cy + 16, F_HAUT2); px(cx - 5, cy + 15, F_HAUT2); px(cx + 5, cy + 15, F_HAUT2);
+    fellipse(cx - 19, cy + 17, 5, 3, F_WANGE); fellipse(cx + 19, cy + 17, 5, 3, F_WANGE);
     /* Mund */
     {
-        int my = cy + 25;
+        int my = cy + 26;
         switch (mund) {
         case 0:
             for (x = -11; x <= 11; x++) { int yy = my + (121 - x * x) / 26 - 3; px(cx + x, yy, F_LINIE); if (abs(x) < 8) px(cx + x, yy + 1, F_MUND); }
@@ -436,7 +451,7 @@ static void merle_nah(int cx, int cy, int bx, int by, int mund, int lid, int fra
             oval(cx, my + 2, 9, 11, F_LINIE, F_MUND); fellipse(cx, my + 7, 6, 4, F_ROSA);
             break;
         default: {
-            int w = 5 + mund * 2, h = 2 + mund * 2;
+            int w = 6 + mund, h = 1 + mund * 2;
             for (x = -w; x <= w; x++) {
                 int ob = my - 2 - (abs(x) > w - 2 ? 1 : 0);
                 int un = my - 2 + (int)(h * sqrtf(1.0f - (float)(x * x) / (float)(w * w + 1)));
