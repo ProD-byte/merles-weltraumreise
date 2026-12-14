@@ -91,7 +91,7 @@ static void globus(int cx, int cy, int r, float rot, float gesicht)
             if (d2 > r * r) {
                 if (d2 < (r + 3) * (r + 3) && x - y < r / 2) {
                     int tt = d2 < (r + 1) * (r + 1) ? 0 : d2 < (r + 2) * (r + 2) ? 1 : 2;
-                    if ((int)BAYER(xx, yy) > tt * 5 + 2) fb[yy * W + xx] = (unsigned char)(tt < 2 ? P_BLAU + 5 : P_BLAU + 3);
+                    if (tt < 2) fb[yy * W + xx] = (unsigned char)(tt < 1 ? P_BLAU + 5 : P_BLAU + 3);
                 }
                 continue;
             }
@@ -105,8 +105,7 @@ static void globus(int cx, int cy, int r, float rot, float gesicht)
             else if (land > 146) c = rampe(P_ERDE + 8, 8, 40 + hell * 3 / 4, xx, yy);
             else c = rampe(P_ERDE, 8, 30 + hell * 3 / 4 + (land - 100) / 3, xx, yy);
             if (wolke > 165 && hell > -60) c = rampe(P_WOLKE, 16, 120 + hell / 2 + (wolke - 165), xx, yy);
-            if (hell < -25) c = (int)BAYER(xx, yy) > 6 ? F_DUNKEL : c;
-            if (hell < -76) c = F_DUNKEL;
+            if (hell < -50) c = F_DUNKEL;
             if ((f & 2) && hell > 0) c = P_BLAU + 4;
             fb[yy * W + xx] = (unsigned char)c;
         }

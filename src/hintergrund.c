@@ -531,7 +531,7 @@ static void blitz_zeichnen(int x, int y)
 {
     int i, xx = x;
     licht_pruefen();
-    tab_bild(L_HELL, 6);
+    tab_bild(L_HELL, 16);                  /* kurzer heller Blitz, ohne Schachbrett */
     leuchten(x, y + 14, 26, L_HELL, 2);
     for (i = 0; i < 6; i++) {
         int nx = xx + (i & 1 ? -6 : 5) + (i == 3 ? 3 : 0);
@@ -715,7 +715,7 @@ static void male_erde_px(int cx, int cy, int r)
             if (d2 > (r + 4) * (r + 4)) continue;
             if (d2 > r * r + r) {                                     /* Atmosphaere aussen */
                 int t = (int)(sqrtf((float)d2)) - r;
-                if ((int)BAYER(xx, yy) > t * 4 + 2 && x - y < r / 2) px(xx, yy, t < 2 ? P_BLAU + 5 : P_BLAU + 3);
+                if (t < 2 && x - y < r / 2) px(xx, yy, t < 1 ? P_BLAU + 5 : P_BLAU + 3);   /* glatter Lufthauch */
                 continue;
             }
             {
@@ -727,8 +727,7 @@ static void male_erde_px(int cx, int cy, int r)
                 else if (land > 146) c = land > 175 && (x + y * 3) % 5 == 0 ? rampe(P_SZ + 16, 8, 60 + hell / 2, xx, yy) : rampe(P_ERDE + 8, 8, 40 + hell * 3 / 4, xx, yy);
                 else c = rampe(P_ERDE, 8, 30 + hell * 3 / 4 + (land - 100) / 3, xx, yy);
                 if (wolke > 160 && hell > -60) c = rampe(P_WOLKE, 16, 120 + hell / 2 + (wolke - 160), xx, yy);
-                if (l < -0.08f) c = (int)BAYER(xx, yy) > 6 ? F_DUNKEL : c;          /* Nachtseite */
-                if (l < -0.25f) c = F_DUNKEL;
+                if (l < -0.18f) c = F_DUNKEL;                                         /* Nachtseite, klare Kante */
                 if (z < r * 0.25f && l > 0) c = P_BLAU + 4;                           /* Randschimmer */
                 px(xx, yy, c);
             }

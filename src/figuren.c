@@ -108,7 +108,7 @@ static void ballon_zeichnen(int cx, int cy, int flamme, int wackel)
             int w = y <= 10 ? (int)sqrtf((float)(24 * 24 - (y + 1) * (y + 1))) : 0, xx;
             if (!w || x == 0) continue;
             xx = (int)(w * sinf(x * 3.1416f / 8.0f));
-            if ((y & 1) == 0 && abs(xx) < w) px(cx + xx, cy + y, x < 0 ? P_ROT + 1 : P_ROT + 2);
+            if (abs(xx) < w) px(cx + xx, cy + y, x < 0 ? P_ROT + 1 : P_ROT + 2);   /* durchgehende Naht */
         }
     }
     ellipse_licht(cx, cy, 25, 28);
@@ -183,6 +183,7 @@ static int rk_licht(int v, int b, int c)   /* Zylinderlicht quer zur Flugrichtun
     if (q >= 2) return ltab[L_DUNKEL][c];
     return c;
 }
+static int rk_fenster_leer;
 static void rakete_zeichnen(int cx, int cy, int richtung, int flamme, int gross)
 {
     int u, v;
@@ -228,12 +229,15 @@ static void rakete_zeichnen(int cx, int cy, int richtung, int flamme, int gross)
     }
     rk_px(14, 0, F_LINIE); rk_px(15, 0, F_LINIE);
     rk_px(-15, -6, F_GRAU2); rk_px(-15, 6, F_GRAU2);                     /* Duese */
-    /* Fenster mit Merle */
+    /* Fenster mit Merle (leer, wenn Merle gerade draussen steht) */
     for (u = -4; u <= 4; u++) for (v = -4; v <= 4; v++) if (u * u + v * v <= 17) rk_px(u - 1, v, u * u + v * v >= 12 ? (u * u + v * v >= 15 ? F_LINIE : F_GRAU) : F_HELM2);
+    if (rk_fenster_leer) { rk_px(1, -2, F_WEISS); rk_px(2, -2, F_WEISS); rk_px(2, -1, F_WEISS); }
+    else {
     rk_px(0, -1, F_HAUT); rk_px(-1, -1, F_HAUT); rk_px(0, 0, F_HAUT); rk_px(-1, 0, F_HAUT); rk_px(-2, 0, F_HAUT); rk_px(-2, -1, F_HAUT);
     rk_px(1, -1, F_HAAR); rk_px(1, 0, F_HAAR); rk_px(1, 1, F_HAAR); rk_px(0, 1, F_HAAR); rk_px(-1, 1, F_HAAR); rk_px(-2, 1, F_HAAR);
     rk_px(2, -1, F_HAAR); rk_px(2, 0, F_HAAR);
     rk_px(1, -2, F_WEISS); rk_px(2, -2, F_WEISS);
+    }
     /* Nieten und Streifen */
     rk_px(-9, -3, F_GRAU2); rk_px(-9, 3, F_GRAU2); rk_px(5, -3, F_GRAU2); rk_px(5, 3, F_GRAU2);
     rk_px(-5, -4, F_BLAU); rk_px(-5, 4, F_BLAU);
@@ -447,9 +451,7 @@ static void saturn_zeichnen(int cx, int cy, int r, float ringe, int mund, int la
         }
     }
     if (ringe > 0.0f)                                                     /* Schatten der Ringe auf dem Planeten */
-        for (y = r / 5; y < r / 5 + 3 + r / 20; y++) { int w = (int)(r * sqrtf(1.0f - (float)(y * y) / (r * r))); tab_zeile_raster(cy + y, cx - w + 1, cx - w + 1 + (int)(2 * w * ringe) - 2, ltab[L_DUNKEL], 10); }
-    rechteck(cx - r / 2, cy - r - 1, r, 1, F_LINIE);
-    rechteck(cx - r / 2, cy + r + 1, r, 1, F_LINIE);
+        for (y = r / 5; y < r / 5 + 3 + r / 20; y++) { int w = (int)(r * sqrtf(1.0f - (float)(y * y) / (r * r))); tab_zeile_raster(cy + y, cx - w + 1, cx - w + 1 + (int)(2 * w * ringe) - 2, ltab[L_DUNKEL], 16); }
     if (r >= 14) leuchten(cx, cy, r + r / 4, L_WARM, 1);
     /* Gesicht */
     if (r >= 14) {

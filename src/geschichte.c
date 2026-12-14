@@ -102,15 +102,15 @@ static int umbrechen(const char *text, char zeile[6][44], int breite)
 static void sprechblase(const char *text, int wer, int zipfel_x, int zipfel_y, int unten)
 {
     char zeile[6][44];
-    int n = umbrechen(text, zeile, 36), i, h = n * 16 + 6, y0 = unten ? 197 - h : 14, nb;
+    int n = umbrechen(text, zeile, 36), i, h = n * 16 + 6, y0 = unten ? 195 - h : 17, nb;
     int bg = wer == WER_ERZAEHLER ? F_SCHNEE2 : F_WEISS;
     rechteck(10, y0 + 2, W - 16, h, F_LINIE);
     rechteck(8, y0, W - 16, h, bg);
     rahmen(8, y0, W - 16, h, F_LINIE);
     nb = textbreite(SPRECHER_NAME[wer], 1) + 8;
-    rechteck(14, y0 - 11, nb, 12, F_LINIE);
-    rechteck(15, y0 - 10, nb - 2, 11, SPRECHER_FARBE[wer]);
-    text_roh(18, y0 - 10, SPRECHER_NAME[wer], F_WEISS, 1);
+    rechteck(14, y0 - 14, nb, 15, F_LINIE);
+    rechteck(15, y0 - 13, nb - 2, 14, SPRECHER_FARBE[wer]);
+    text_roh(18, y0 - 15, SPRECHER_NAME[wer], F_WEISS, 1);
     if (zipfel_x >= 0 && unten) {
         int l = 8;
         for (i = 0; i < l; i++) rechteck(zipfel_x - i, y0 - l + i + 1, 2 * i + 1, 1, bg);
@@ -147,11 +147,12 @@ static void funkbild(int wer, int mund, int redet)
     rahmen(x0 - 3, y0 - 3, w + 6, h + 6, F_LINIE);
     {   /* Schild "FUNK" als Reiter oben auf dem Rahmen, mit blinkender Lampe */
         int an = (tick_nr / 20) & 1;
-        rechteck(x0 - 3, y0 - 15, 50, 13, F_LINIE);
-        rechteck(x0 - 2, y0 - 14, 48, 11, F_GRAU2);
-        text_roh(x0 + 2, y0 - 14, "FUNK", F_WEISS, 1);
-        fkreis(x0 + 39, y0 - 9, 3, F_LINIE); fkreis(x0 + 39, y0 - 9, 2, an ? F_ROT : F_DUNKEL);
-        if (an) px(x0 + 38, y0 - 10, F_WEISS);
+        int ty = y0 + h + 2;            /* unter dem Rahmen: oben liegt oft die Sprechblase */
+        rechteck(x0 - 3, ty, 52, 15, F_LINIE);
+        rechteck(x0 - 2, ty, 50, 14, F_GRAU2);
+        text_roh(x0 + 2, ty - 2, "FUNK", F_WEISS, 1);
+        fkreis(x0 + 41, ty + 6, 3, F_LINIE); fkreis(x0 + 41, ty + 6, 2, an ? F_ROT : F_DUNKEL);
+        if (an) px(x0 + 40, ty + 5, F_WEISS);
     }
 }
 
@@ -246,6 +247,7 @@ static void geschichte_zeichnen(void)
     int wer = g_sprecher(), mund = sprecher_mund, zx = -1, zy = 0;
     int i;
     float t = (float)tick_nr;
+    rk_fenster_leer = b->merle_x != 0;          /* steht Merle im Bild, ist das Raketenfenster leer */
     switch (b->bg) {
     case BG_WELTALL: weltraum_hg(t * 0.15f); break;
     case BG_STERNWARTE: sternwarte_hg(); saturn_zeichnen(60, 106, 20, 0.0f, wer == WER_SATURN ? mund : -1, 0); break;
@@ -260,15 +262,19 @@ static void geschichte_zeichnen(void)
     switch (g_szene) {
     case SZ_MAERCHEN:
         if (g_hase_x > 0) {     /* nur ein Schatten mit langen Ohren */
-            int hx = (int)g_hase_x, hy = 150 - (int)fabsf(sinf(t * 0.15f) * 10), k;
+            int hx = (int)g_hase_x, hy = 98 - (int)fabsf(sinf(t * 0.15f) * 10), k;
+            for (k = 1; k < 9; k++) { int ex = hx - k * 11, ey = 98 + (k & 1) * 3; if ((tick_nr / 6 + k) % 3) { px(ex, ey, F_WEISS); px(ex - 1, ey, P_EIS + 6); px(ex + 1, ey, P_EIS + 6); px(ex, ey - 1, P_EIS + 6); px(ex, ey + 1, P_EIS + 6); } }   /* Spur aus Eisbroeckchen */
+            fellipse(hx, hy, 8, 7, F_GRAU2); fellipse(hx - 3, hy - 12, 3, 8, F_GRAU2); fellipse(hx + 3, hy - 12, 3, 8, F_GRAU2);   /* heller Rand im Sternenlicht */
             fellipse(hx, hy, 7, 6, F_LINIE); fellipse(hx - 3, hy - 12, 2, 7, F_LINIE); fellipse(hx + 3, hy - 12, 2, 7, F_LINIE);
-            for (k = 0; k < 3; k++) kreislinie(hx + 10, hy - 2, 6 + k, P_EIS + 4 + k);
+            for (k = 0; k < 3; k++) kreislinie(hx + 12, hy - 2, 6 + k, k == 1 ? P_GOLD + 6 : P_EIS + 5 + k);
         }
         break;
     case SZ_BALLON: ballon_zeichnen(120, 124, (tick_nr / 30) & 1, 0); zx = 128; zy = 96; break;
     case SZ_WOLKEN: ballon_zeichnen(120, 104 + (int)(sinf(t * 0.03f) * 4), (tick_nr / 40) % 3 == 0, 0); zx = 126; zy = 76; break;
-    case SZ_RAKETE: rakete_zeichnen(256, 92, 0, 0, 1); break;
-    case SZ_WELTALL: rakete_zeichnen(120 + (int)(sinf(t * 0.02f) * 10), 110, 1, 1, 1); zx = 120; zy = 96; break;
+    case SZ_RAKETE: rakete_zeichnen(150, 100, 0, 0, 1); break;   /* links vom Funkbild, gut sichtbar */
+    case SZ_WELTALL:
+        for (i = 0; i < 3; i++) asteroid_zeichnen(330 - (int)fmodf(t * (0.4f + i * 0.15f) + i * 120, 380), 60 + i * 38, 9 + i * 3, (int)tick_nr + i * 40);   /* die Steine, von denen Kosmo spricht */
+        rakete_zeichnen(120 + (int)(sinf(t * 0.02f) * 10), 110, 1, 1, 1); zx = 120; zy = 96; break;
     case SZ_SATURN: rakete_zeichnen(70, 120 + (int)(sinf(t * 0.03f) * 4), 1, 1, 0); break;
     case SZ_LANDUNG: rakete_zeichnen(140, 116 + (int)(sinf(t * 0.03f) * 3), 0, 1, 1); zx = 140; zy = 84; break;
     case SZ_MOND:
@@ -278,11 +284,14 @@ static void geschichte_zeichnen(void)
         if (g_satz >= 0 && saetze[g_satz].nr == 23) { int o = (int)(fabsf(sinf(t * 0.05f)) * 4); fellipse(282, 138 - o, 2, 7, F_WEISS); fellipse(290, 139 - o, 2, 7, F_WEISS); px(282, 136 - o, F_ROSA); px(290, 137 - o, F_ROSA); }
         break;
     case SZ_RUECKGABE:
-        mond_klein(70, 166, 22);
-        if (g_luno_ring) { kreislinie(70, 166, 27, P_EIS + 6); kreislinie(70, 166, 28, P_GOLD + 6); }
-        luno_zeichnen(70, 146, 1, wer == WER_LUNO ? mund : 0, wer == WER_LUNO, g_luno_ring ? 2 : 1);
-        rakete_zeichnen(120, 140, 1, 0, 0);
-        if (wer == WER_LUNO) { zx = 70; zy = 110; }
+        {   /* oben im Bild, damit der Erzaehlkasten unten nichts verdeckt: Luno fliegt auf seinem Mond neben der Rakete mit */
+            int my = 116 + (int)(sinf(t * 0.04f) * 2);
+            mond_klein(56, my, 18);
+            if (g_luno_ring) { kreislinie(56, my, 23, P_EIS + 6); kreislinie(56, my, 24, P_GOLD + 6); }
+            luno_zeichnen(56, my - 16, 1, wer == WER_LUNO ? mund : 0, wer == WER_LUNO, g_luno_ring ? 2 : 1);
+            rakete_zeichnen(118, 96 + (int)(sinf(t * 0.03f + 1) * 3), 1, 0, 0);
+            if (wer == WER_LUNO) { zx = 56; zy = my - 50; }
+        }
         break;
     case SZ_PARTY:
         saturn_zeichnen(174, 104, 14, 1.0f, -1, 2);
@@ -350,12 +359,15 @@ static int ruf_sx = -1000, ruf_sy = -1000;
 static void kosmo_ruf_zeichnen(void)
 {
     char zeile[6][44];
-    int n, i, w = 0, h, tx, rechts, nb, zx, y0 = 26, yb, rich, l;
+    int n, i, w = 0, h, tx, rechts, nb, zx, y0 = 30, yb, rich, l;
     if (kosmo_satz < 0) return;
     n = umbrechen(saetze[kosmo_satz].text, zeile, 25);
     for (i = 0; i < n; i++) if (textbreite(zeile[i], 1) > w) w = textbreite(zeile[i], 1);
     h = n * 16 + 4;
-    rechts = ruf_sx > -30 && ruf_sx < 14 + w + 34 && ruf_sy < y0 + h + 40;
+    {   static int satz_alt = -1, seite;
+        if (kosmo_satz != satz_alt) { satz_alt = kosmo_satz; seite = ruf_sx > -30 && ruf_sx < 14 + w + 34 && ruf_sy < y0 + h + 60; }
+        rechts = seite;                         /* bleibt fuer den ganzen Satz gleich, springt nicht */
+    }
     if (rechts) {               /* rechts schmaler umbrechen, damit links Platz fuer Merle bleibt */
         n = umbrechen(saetze[kosmo_satz].text, zeile, 19); w = 0;
         for (i = 0; i < n; i++) if (textbreite(zeile[i], 1) > w) w = textbreite(zeile[i], 1);
@@ -365,9 +377,9 @@ static void kosmo_ruf_zeichnen(void)
     rechteck(tx + 2, y0 + 2, w + 10, h, F_LINIE);                       /* Schatten */
     rechteck(tx, y0, w + 10, h, F_WEISS); rahmen(tx, y0, w + 10, h, F_LINIE);
     nb = textbreite(SPRECHER_NAME[WER_KOSMO], 1) + 8;                    /* Namensschild wie in der Geschichte */
-    rechteck(tx + 6, y0 - 11, nb, 12, F_LINIE);
-    rechteck(tx + 7, y0 - 10, nb - 2, 11, SPRECHER_FARBE[WER_KOSMO]);
-    text_roh(tx + 10, y0 - 10, SPRECHER_NAME[WER_KOSMO], F_WEISS, 1);
+    rechteck(tx + 6, y0 - 14, nb, 15, F_LINIE);
+    rechteck(tx + 7, y0 - 13, nb - 2, 14, SPRECHER_FARBE[WER_KOSMO]);
+    text_roh(tx + 10, y0 - 15, SPRECHER_NAME[WER_KOSMO], F_WEISS, 1);
     for (i = 0; i < n; i++) text_roh(tx + 5, y0 + 2 + i * 16, zeile[i], F_LINIE, 1);
     /* Zipfel nach unten, schraeg in Richtung der beiden */
     yb = y0 + h - 1;

@@ -121,7 +121,8 @@ static void name_zeichnen(void)
         int an = i == name_cur;
         rechteck(x, y, w, 18, an ? P_GOLD + 6 : F_BLAU);
         rechteck(x + 1, y + 1, w - 2, 16, an ? P_GOLD + 7 : P_HIMMEL + 30);
-        text(x + w / 2 - textbreite(FELD[i], 1) / 2, y + 5, FELD[i], an ? F_LINIE : F_WEISS, 1);
+        if (an) text_roh(x + w / 2 - textbreite(FELD[i], 1) / 2, y + 1, FELD[i], F_LINIE, 1);   /* dunkel auf Gold: ohne Schatten, sonst verschmiert */
+        else text(x + w / 2 - textbreite(FELD[i], 1) / 2, y + 1, FELD[i], F_WEISS, 1);
     }
     text_mitte(184, "Pfeile + Enter   oder tippen", F_SCHNEE2, 1);
 }
@@ -135,12 +136,12 @@ static void beste_zeichnen(void)
     weltraum_hg((float)tick_nr * 0.2f);
     teilchen_zeichnen();
     text_mitte(6, "Bestenliste", P_GOLD + 6, 2);
-    rechteck(26, 30, 268, 150, F_LINIE);
-    rechteck(28, 32, 264, 146, P_HIMMEL + 8);
+    rechteck(26, 36, 268, 146, F_LINIE);
+    rechteck(28, 38, 264, 142, P_HIMMEL + 8);
     if (!beste_n) text_mitte(96, "Noch niemand eingetragen.", F_WEISS, 1);
     for (i = 0; i < beste_n; i++) {
-        int y = 38 + i * 15, neu = i == beste_neu, c = neu ? ((tick_nr / 10) & 1 ? F_GELB : P_GOLD + 7) : (i == 0 ? P_GOLD + 6 : F_WEISS);
-        if (neu) rechteck(30, y - 3, 260, 14, P_HIMMEL + 22);
+        int y = 42 + i * 14, neu = i == beste_neu, c = neu ? ((tick_nr / 10) & 1 ? F_GELB : P_GOLD + 7) : (i == 0 ? P_GOLD + 6 : F_WEISS);
+        if (neu) rechteck(30, y - 1, 260, 14, P_HIMMEL + 22);
         sprintf(s, "%d.", i + 1);
         text(36, y, s, c, 1);
         text_roh(62, y, beste[i].name, c, 1);
@@ -148,7 +149,7 @@ static void beste_zeichnen(void)
         sprintf(s, "%d", beste[i].sterne);
         text(186, y, s, c, 1);
         text(232, y, stufen[beste[i].stufe], i == beste_neu ? c : F_SCHNEE3, 1);
-        if (i == 0) bild(&D_KOPF, 10, y);
+        if (i == 0) bild(&D_KRONE, 152, y + 3);           /* Krone fuer Platz 1, in der Tafel */
     }
     text_mitte(184, "Enter = weiter", F_SCHNEE2, 1);
 }

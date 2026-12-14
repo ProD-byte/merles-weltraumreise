@@ -63,7 +63,7 @@ static void etappe_bauen(int n)
         }
         obj(O_REGENBOGEN, 1500, 100);
         obj(O_REGENBOGEN, 3500, 90);
-        obj(O_PFOTEN, 1900, 70);
+        obj(O_PFOTEN, 1900, 152);          /* tief genug, dass Kosmos Sprechblase die Spuren nicht verdeckt */
         for (i = 0; i < 4; i++) obj(O_STERN, 1890 + i * 14, 56);
         break;
     case E_RAKETE:      /* y = Hoehe */
@@ -89,7 +89,7 @@ static void etappe_bauen(int n)
             else sternbogen(x, 40 + zuf(120), 5, 0);
             if (zuf(2)) obj(O_STERN, x + abst / 2, 30 + zuf(150));
         }
-        obj(O_MOEHRE, laenge * 0.45f, 100);
+        obj(O_MOEHRE, laenge * 0.45f, 128);
         obj(O_HERZ, laenge * 0.6f, 60);
         break;
     case E_SATURN:
@@ -181,7 +181,7 @@ static void einsammeln(Obj *o, int px_, int py_)
     case O_HERZ: if (herzen < 6) herzen++; ton(T_HERZ); glitzer(px_, py_, 8); break;
     case O_TANK: sterne += 3; ton(T_OK); glitzer(px_, py_, 8); break;
     case O_RING: sterne += 2; ringstuecke++; ton(T_RING); glitzer(px_, py_, 10); break;
-    case O_MOEHRE: sterne += 3; ton(T_OK); kosmo_sagt(SZ_SPUR_MOEHRE); spur_gesagt = 1; break;
+    case O_MOEHRE: sterne += 3; ton(T_OK); break;
     case O_REGENBOGEN: sterne += 5; ton(T_TRUHE); konfetti(30); break;
     default: break;
     }
@@ -208,7 +208,7 @@ static void ballon_bewegen(const Eingabe *e)
     if (svy > 1.0f) svy = 1.0f;
     if (e->runter) svy += 0.03f;
     sy += svy;
-    if (sy < 30) { sy = 30; svy = 0; }
+    if (sy < 42) { sy = 42; svy = 0; }      /* Ballon bleibt ganz unter der Anzeige */
     if (sy > 124) { sy = 124; svy = 0; }
     if (e->links) sx -= 1.2f;
     if (e->rechts) sx += 1.2f;
@@ -332,6 +332,7 @@ static int etappe_tick(const Eingabe *e)
             if (ox < -80 || ox > W + 40) continue;
             dx = ox - sx; dy = oy - sy;
             if (o->typ == O_PFOTEN && !spur_gesagt && ox < 240) { spur_gesagt = 1; kosmo_sagt(SZ_SPUR_PFOTEN); }
+            if (o->typ == O_MOEHRE && !spur_gesagt && ox < 290) { spur_gesagt = 1; kosmo_sagt(SZ_SPUR_MOEHRE); }   /* sagen, solange man sie noch sieht */
             if (ist_hindernis(o->typ)) {
                 float r = o->typ == O_GEWITTER ? 30 : o->typ == O_DRACHE ? 26 : 24;
                 if (dx * dx + dy * dy < r * r || (o->typ != O_GEWITTER && fabsf(dx) < 12 && oy > sy + 30 && oy < sy + 52)) autsch_merle();
@@ -521,13 +522,20 @@ static void obj_zeichnen_seite(void)
         case O_REGENBOGEN: {
             static const int rb[6] = {F_ROT, F_ORANGE, F_GELB, F_HELLGRUEN, F_BLAU, F_LILA};
             int k, a;
-            for (k = 0; k < 6; k++) for (a = 0; a < 90; a++) { float w = 3.1416f * a / 89; int r = 56 - k * 3; px(x + (int)(cosf(w) * r), y + 40 - (int)(sinf(w) * r), rb[k]); px(x + (int)(cosf(w) * r), y + 41 - (int)(sinf(w) * r), rb[k]); }
+            for (a = -56; a <= 56; a++) for (k = 0; k <= 56; k++) {   /* jedes Pixel: geschlossene Farbbaender */
+                int d = (int)sqrtf((float)(a * a + k * k)), band = (56 - d) / 3;
+                if (d <= 56 && band >= 0 && band < 6) px(x + a, y + 40 - k, rb[band]);
+            }
             break;
         }
         case O_PFOTEN: {
             int k;
             wolke_zeichnen(x, y, 80, 0);
-            for (k = 0; k < 5; k++) { int fx = x - 28 + k * 14, fy = y - 6 + (k & 1) * 4; fellipse(fx, fy, 2, 4, F_GRAU); fellipse(fx + 4, fy - 2, 1, 2, F_GRAU); fellipse(fx - 3, fy - 2, 1, 2, F_GRAU); }
+            for (k = 0; k < 4; k++) {   /* grosse Hasenpfoten: Ballen und drei Zehen */
+                int fx = x - 27 + k * 18, fy = y - 8 + (k & 1) * 6;
+                fellipse(fx, fy + 2, 4, 5, F_GRAU2); fellipse(fx, fy + 3, 3, 3, F_GRAU);
+                fkreis(fx - 4, fy - 5, 2, F_GRAU2); fkreis(fx, fy - 7, 2, F_GRAU2); fkreis(fx + 4, fy - 5, 2, F_GRAU2);
+            }
             break;
         }
         case O_ASTEROID: asteroid_zeichnen(x, y, o->r, (int)tick_nr + o->t); break;
@@ -666,20 +674,24 @@ static void etappe_zeichnen(void)
         rechteck(pad_x - 23, 150, 8, 5, (tick_nr / 15) & 1 ? F_ROT : F_WEISS); rechteck(pad_x + 25, 150, 8, 5, (tick_nr / 15) & 1 ? F_WEISS : F_ROT);
         if (!landung_ok) for (x = 0; x < 3; x++) { int yy = 120 + (int)((tick_nr * 0.5f + x * 12)) % 40; text_roh(pad_x - 4, yy, "\x19", F_GELB, 1); }
         obj_zeichnen_seite();
-        if (hoppla_t == 0 || hoppla_t > 100) rakete_zeichnen((int)sx, (int)sy, 0, (jetzt.hoch || jetzt.ok) && !landung_ok ? 2 : 0, 0);
+        if (landung_ok) {      /* gelandet: grosse Rakete, Merle und Kosmo sind ausgestiegen */
+            rk_fenster_leer = 1; rakete_zeichnen((int)sx, (int)sy - 16, 0, 0, 1); rk_fenster_leer = 0;
+            kosmo_zeichnen((int)sx - 34, 170, 1, 2, 0, 1);
+        } else if (hoppla_t == 0 || hoppla_t > 100) rakete_zeichnen((int)sx, (int)sy, 0, (jetzt.hoch || jetzt.ok) ? 2 : 0, 0);
         if (hoppla_t > 0 && hoppla_t <= 100) text_mitte(80, "Hoppla! Nochmal!", F_ORANGE, 2);
-        if (landung_ok) { merle_astronaut((int)sx + 12, 170, 4, 0); text_mitte(80, "Gelandet!", F_GELB, 2); }
+        if (landung_ok) { merle_astronaut((int)sx + 22, 170, 4, 0); text_mitte(80, "Gelandet!", F_GELB, 2); }
         {   /* Tempo-Anzeige */
             float grenze = stufe == 0 ? 1.1f : stufe == 1 ? 0.95f : 0.8f;
             int v = (int)(svy * 30), gz = (int)(grenze * 30);
-            rechteck(6, 40, 14, 92, F_LINIE);
-            rechteck(7, 41, 12, 90, F_GRAU2);
-            rechteck(7, 41 + 45, 12, gz, F_GRUEN);
-            rechteck(7, 41 + 45 + gz, 12, 45 - gz, F_ROT);
+            /* unterhalb von Kosmos Sprechblase */
+            rechteck(6, 62, 14, 92, F_LINIE);
+            rechteck(7, 63, 12, 90, F_GRAU2);
+            rechteck(7, 63 + 45, 12, gz, F_GRUEN);
+            rechteck(7, 63 + 45 + gz, 12, 45 - gz, F_ROT);
             if (v > 44) v = 44;
             if (v < -44) v = -44;
-            rechteck(4, 41 + 45 + v, 18, 2, F_WEISS);
-            text_roh(4, 134, "Tempo", F_WEISS, 1);
+            rechteck(4, 63 + 45 + v, 18, 2, F_WEISS);
+            text_roh(4, 156, "Tempo", F_WEISS, 1);
         }
         break;
     }

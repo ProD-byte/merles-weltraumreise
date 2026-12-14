@@ -185,8 +185,8 @@ static void leuchten(int cx, int cy, int r, int art, int staerke)
             if (d > r2 || (unsigned)xx >= W) continue;
             s = (int)(16 - d * 16 / r2);        /* 16 innen .. 0 aussen */
             s = s * staerke;
-            if (s + (int)BAYER(xx, yy) >= 16) z[xx] = t[z[xx]];
-            if (s - 12 + (int)BAYER(xx, yy) >= 16) z[xx] = t[z[xx]];
+            if (s >= 7) z[xx] = t[z[xx]];          /* klare Lichtringe statt Pünktchenraster */
+            if (s >= 22) z[xx] = t[z[xx]];
         }
     }
 }

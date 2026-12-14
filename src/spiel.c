@@ -657,10 +657,10 @@ static void mauszeiger(void)
 }
 
 /* ================= Schatzsuche auf dem Mond: drei Truhen ================= */
-/* Inhalte: 0 Stueck vom Saturnring (Hauptgewinn), 1 Sternenberg, 2 Kuschel-Luno, 3 Kosmos Lieblingsmoehre */
+/* Inhalte: 0 Saturns Dankeschoen-Ring (Hauptgewinn), 1 Sternenberg, 2 Kuschel-Luno, 3 Kosmos Lieblingsmoehre */
 static int truhe_wahl, truhe_offen, truhe_inhalt[3];
 static const int TRUHE_BONUS[4] = {100, 50, 30, 20};
-#define TRUHE_X(i) (84 + (i) * 86)
+#define TRUHE_X(i) (112 + (i) * 80)
 #define TRUHE_Y 118
 static void schatz_start(void)
 {
@@ -694,21 +694,11 @@ static int schatz_tick(const Eingabe *e)
 /* was in der Truhe liegt; hub = wie weit es herausschwebt */
 static void schatz_inhalt(int art, int cx, int cy)
 {
-    int i;
     switch (art) {
-    case 0: {   /* ein Stueck vom Saturnring: goldener Bogen, funkelt */
-        for (i = -22; i <= 22; i++) {
-            int y = cy - (int)(sqrtf((float)(26 * 26 - i * i)) * 0.45f);
-            fkreis(cx + i, y, 4, F_LINIE);
-        }
-        for (i = -21; i <= 21; i++) {
-            int y = cy - (int)(sqrtf((float)(26 * 26 - i * i)) * 0.45f);
-            fkreis(cx + i, y, 3, (i + 40) % 10 < 5 ? F_GOLD : F_GELB);
-            px(cx + i, y - 2, F_WEISS);
-        }
-        if ((tick_nr / 6) % 4 == 0) glitzer(cx - 10 + zuf(20), cy - 12, 1);
+    case 0:     /* Saturns Dankeschoen-Ring: ein goldener Ring mit Edelstein, funkelt */
+        bildchen_gross(B_RING, cx, cy - 6);
+        if ((tick_nr / 6) % 4 == 0) glitzer(cx - 10 + zuf(20), cy - 16, 1);
         break;
-    }
     case 1:     /* Sternenberg */
         bild_gross(&D_STERN, cx - 22, cy - 12, 2); bild_gross(&D_STERN, cx + 4, cy - 14, 2); bild_gross(&D_STERN, cx - 9, cy - 30, 2);
         break;
@@ -722,7 +712,7 @@ static void schatz_inhalt(int art, int cx, int cy)
 }
 static void schatz_zeichnen(void)
 {
-    static const char *const NAMEN[4] = {"Ein Stück vom Saturnring!", "Ein Sternenberg!", "Ein Kuschel-Luno!", "Kosmos Lieblingsmöhre!"};
+    static const char *const NAMEN[4] = {"Saturns Dankeschön-Ring!", "Ein Sternenberg!", "Ein Kuschel-Luno!", "Kosmos Lieblingsmöhre!"};
     char s[48];
     int i;
     weltraum_hg(tick_nr * 0.05f);
@@ -737,7 +727,6 @@ static void schatz_zeichnen(void)
             int hub = i == truhe_offen ? (ztimer < 40 ? ztimer / 2 : 20) : 10;
             bild_gross(&D_TRUHE_AUF, x - 36, TRUHE_Y, 3);
             schatz_inhalt(truhe_inhalt[i], x, TRUHE_Y - hub + 4);
-            if (i == truhe_offen) leuchten(x, TRUHE_Y + 4, 40, L_WARM, 1);
         } else {
             int wack = truhe_offen < 0 && i == truhe_wahl ? (int)(sinf(tick_nr * 0.3f) * 1.5f) : 0;
             bild_gross(&D_TRUHE, x - 36 + wack, TRUHE_Y, 3);
@@ -747,7 +736,11 @@ static void schatz_zeichnen(void)
             text(x - 6, hy, "\x19", F_GELB, 2);
         }
     }
-    merle_astronaut(10, 186, truhe_offen >= 0 && ztimer > 90 ? ((tick_nr / 12) & 1 ? 2 : 4) : 4, 0);
+    {   /* Merle und Kosmo stehen links neben den Truhen und jubeln, wenn eine aufgeht */
+        int jubel = truhe_offen >= 0 && ztimer > 90, hops = jubel && ((tick_nr / 12) & 1) ? 3 : 0;
+        merle_astronaut(6, 165 - hops, jubel && hops ? 2 : 4, 0);
+        kosmo_zeichnen(48, 165 - (jubel && !hops ? 3 : 0), 1, jubel ? 2 : 0, 0, jubel);
+    }
     if (truhe_offen >= 0 && ztimer > 50) {
         text_mitte(36, NAMEN[truhe_inhalt[truhe_offen]], F_WEISS, 1);
         sprintf(s, "+%d Sterne", TRUHE_BONUS[truhe_inhalt[truhe_offen]]);
@@ -859,6 +852,7 @@ int spiel_tick(const Eingabe *ein)
 
 void spiel_zeichnen(void)
 {
+    rk_fenster_leer = 0;
     rampen_standard();
     switch (zustand) {
     case Z_TITEL: titel_zeichnen(); break;

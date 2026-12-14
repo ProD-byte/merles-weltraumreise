@@ -6,7 +6,8 @@ static void malen_start(void);
 static int r_blase_da(void);
 /* Hinweis unten; weicht, solange Kosmo dort etwas Kurzes sagt */
 static void text_mitte(int y, const char *s, int c, int sk);
-static void r_hinweis(int y, const char *s, int c, int sk) { if (!r_blase_da()) text_mitte(y, s, c, sk); }
+static const char *r_meldung;
+static void r_hinweis(int y, const char *s, int c, int sk) { if (!r_blase_da() && !r_meldung) text_mitte(y, s, c, sk); }
 static int malen_tick(const Eingabe *e);
 static void malen_zeichnen(void);
 static void malen_auto(Eingabe *e);
@@ -420,10 +421,11 @@ static void station_zeichnen(void)
     if (r_art == R_MALEN) { malen_zeichnen(); return; }
     station_hg();
     kosmo_zeichnen(290, 176, 1, kosmo_satz >= 0 ? sprecher_mund : 0, kosmo_satz >= 0, r_gut);
-    text_mitte(3, titel[r_art], F_GELB, 2);
+    {   const char *tt = r_art == R_STERNBILD && sb_fertig_t ? sb_name : titel[r_art];
+        if (textbreite(tt, 2) <= W - 16) text_mitte(3, tt, F_GELB, 2); else text_mitte(7, tt, F_GELB, 1); }
     if (kosmo_satz >= 0 && r_timer < 2) {
-        sprechblase(saetze[kosmo_satz].text, WER_KOSMO, 290, 120, 1);
-        if (kosmo_timer > 15) text(4, 40, "Enter \x1a", F_WEISS, 1);
+        sprechblase(saetze[kosmo_satz].text, WER_KOSMO, 290, 138, 0);       /* oben, Zipfel nach unten zu Kosmo */
+        if (kosmo_timer > 15) text(W - 104, 186, "Enter \x1a", F_WEISS, 1);
         return;
     }
     if (r_anzahl > 1) {
@@ -452,8 +454,9 @@ static void station_zeichnen(void)
                 else bild(&D_STERN, xx, 62);
             }
         }
-        sprintf(s, "%d %c %d = %s", r_a, r_minus ? '-' : '+', r_b, r_eingabe >= 0 ? "" : "?");
-        if (r_eingabe >= 0) { char t[16]; sprintf(t, "%d", r_eingabe); strcat(s, t); }
+        sprintf(s, "%d %c %d = %s", r_a, r_minus ? '-' : '+', r_b, r_eingabe >= 0 || r_gut ? "" : "?");
+        if (r_gut) { char t[16]; sprintf(t, "%d", r_minus ? r_a - r_b : r_a + r_b); strcat(s, t); }   /* geloest: Ergebnis zeigen */
+        else if (r_eingabe >= 0) { char t[16]; sprintf(t, "%d", r_eingabe); strcat(s, t); }
         if (textbreite(s, 3) <= 170) text_bei(164, 84, s, F_WEISS, 3); else text_bei(164, 90, s, F_WEISS, 2);
         for (i = 0; i < 3; i++) {
             int x = 96 + i * 62, y = 140;
@@ -529,7 +532,7 @@ static void station_zeichnen(void)
             sprintf(t, "%d", i + 1);
             text_roh(x + 4, y - 14, t, da ? F_GELB : F_HELM, 1);
         }
-        if (sb_fertig_t) { text_mitte(150, sb_name, F_GELB, 2); if (sb_fertig_t % 20 == 1) glitzer(sb_x(zuf(sb_n)), sb_y(zuf(sb_n)), 6); }
+        if (sb_fertig_t) { if (sb_fertig_t % 20 == 1) glitzer(sb_x(zuf(sb_n)), sb_y(zuf(sb_n)), 6); }
         else { sprintf(s, "Klick auf die %d!", sb_naechst + 1); r_hinweis(186, s, F_GELB, 1); }
         break;
     }
@@ -556,17 +559,13 @@ static void station_zeichnen(void)
     }
     }
     teilchen_zeichnen();
-    if (r_meldung) {
-        int w = textbreite(r_meldung, 1) + 16;
-        r_karte((W - w) / 2, 104, w, 22, r_gut ? F_GRUEN : F_ORANGE);
-        text_mitte(107, r_meldung, F_WEISS, 1);
-    }
-    if (r_blase_da()) {   /* kurzer Spruch als kleine Blase */
-        int w = textbreite(saetze[kosmo_satz].text, 1) + 10;
-        if (w < 240) {   /* unten in der Hinweiszeile, Zipfel zeigt zu Kosmo */
-            int bx = W - 44 - w, i;
-            r_karte(bx, 178, w, 18, F_WEISS); text_roh(bx + 5, 179, saetze[kosmo_satz].text, F_LINIE, 1);
-            for (i = 0; i < 5; i++) { vlinie(bx + w + i, 183 + i / 2, 191 - i / 2, F_WEISS); px(bx + w + i, 182 + i / 2, F_LINIE); px(bx + w + i, 192 - i / 2, F_LINIE); }
+    {   /* Lob oder kurzer Spruch: unten in der Hinweiszeile, Zipfel zeigt zu Kosmo - nie ueber der Aufgabe */
+        const char *t = r_meldung ? r_meldung : r_blase_da() ? saetze[kosmo_satz].text : NULL;
+        if (t) {
+            int w = textbreite(t, 1) + 10, bx = W - 44 - w, c = r_meldung ? (r_gut ? F_GRUEN : F_ORANGE) : F_WEISS, i;
+            if (bx < 4) bx = 4;
+            r_karte(bx, 178, w, 18, c); text_roh(bx + 5, 179, t, r_meldung ? F_WEISS : F_LINIE, 1);
+            for (i = 0; i < 5; i++) { vlinie(bx + w + i, 183 + i / 2, 191 - i / 2, c); px(bx + w + i, 182 + i / 2, F_LINIE); px(bx + w + i, 192 - i / 2, F_LINIE); }
         }
     }
 }

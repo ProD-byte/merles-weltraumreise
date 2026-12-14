@@ -47,14 +47,15 @@ static void linienbild(int b)
     if (b == 0) {           /* Rakete fliegt zum Mond */
         u_kreis(180, 60, 34);
         u_kreis(168, 50, 8); u_kreis(194, 74, 10); u_kreis(196, 44, 5);
-        u_stern(30, 30, 12); u_stern(120, 24, 9); u_stern(210, 140, 11); u_stern(40, 120, 8);
-        u_dreieck(66, 150, 50, 176, 66, 176); u_dreieck(110, 150, 126, 176, 110, 176);   /* Flossen */
-        u_rechteck(66, 74, 44, 104);
-        u_dreieck(64, 76, 112, 76, 88, 30);         /* Spitze */
-        u_kreis(88, 104, 14); u_kreis(88, 104, 9);   /* Fenster */
-        u_rechteck(66, 140, 44, 12);
-        u_dreieck(72, 178, 104, 178, 88, 198);       /* Flamme */
-        u_dreieck(80, 178, 96, 178, 88, 190);
+        u_stern(30, 32, 15); u_stern(128, 24, 12); u_stern(206, 146, 15); u_stern(36, 128, 12);   /* gross genug zum Ausmalen */
+        /* Rakete passt ganz aufs Malblatt (178 hoch), mit Flamme */
+        u_dreieck(66, 120, 48, 150, 66, 150); u_dreieck(110, 120, 128, 150, 110, 150);   /* Flossen */
+        u_rechteck(66, 56, 44, 94);
+        u_dreieck(64, 58, 112, 58, 88, 14);         /* Spitze */
+        u_kreis(88, 84, 14); u_kreis(88, 84, 9);     /* Fenster */
+        u_rechteck(66, 118, 44, 12);
+        u_dreieck(72, 152, 104, 152, 88, 174);       /* Flamme */
+        u_dreieck(80, 152, 96, 152, 88, 166);
     } else if (b == 1) {    /* Saturn mit Ringen */
         u_oval(116, 96, 104, 26); u_oval(116, 96, 86, 18);
         rechteck(36, 92, 160, 6, F_WEISS);          /* Ring hinten offen lassen ist zu fein: Planet drueber */
@@ -157,8 +158,8 @@ static void bild_speichern_bmp(void)
 /* Knoepfe rechts */
 static int farbe_x(int i) { return 240 + (i & 1) * 38; }
 static int farbe_y(int i) { return 22 + (i / 2) * 18; }
-#define KNOPF_NEU_Y 170
-#define KNOPF_FERTIG_Y 186
+#define KNOPF_NEU_Y 166
+#define KNOPF_FERTIG_Y 182
 
 static int malen_tick(const Eingabe *e)
 {
@@ -198,8 +199,7 @@ static int malen_tick(const Eingabe *e)
     if (mx >= 240 && my >= KNOPF_FERTIG_Y) {
         bild_speichern_bmp();
         m_fertig_t = 1; ton(T_TRUHE); sterne += 5 + (m_gefuellt > 20 ? 5 : m_gefuellt / 4); konfetti(60);
-        kosmo_sagt(SZ_RICHTIG);
-        return 0;
+        return 0;                       /* das Lob steht im Kasten; "Richtig!" passt beim Malen nicht */
     }
     if (mx < MAL_W) fuellen(mx, my, MAL_FARBEN[m_farbe]);
     return 0;
@@ -229,17 +229,17 @@ static void malen_zeichnen(void)
             rechteck(x0 - 2, 58, 88, 84, F_LINIE);
             for (yy = 0; yy < 62; yy++) memcpy(fb + (62 + yy) * W + x0 + 2, klein[i] + yy * 80, 80);
             if (i == m_wahl) auswahl_rahmen(x0 - 2, 58, 88, 84);
-            text_bei(x0 + 42, 128, i == 0 ? "Rakete" : i == 1 ? "Saturn" : "Luno", F_LINIE, 1);
+            text_bei(x0 + 42, 125, i == 0 ? "Rakete" : i == 1 ? "Saturn" : "Luno", F_WEISS, 1);
         }
-        if (kosmo_satz >= 0) sprechblase(saetze[kosmo_satz].text, WER_KOSMO, 290, 120, 1);
+        if (kosmo_satz >= 0) sprechblase(saetze[kosmo_satz].text, WER_KOSMO, 290, 138, 0);   /* oben, damit die drei Bilder frei bleiben */
         else text_mitte(186, "Bild anklicken  oder  \x1b\x1a Enter", F_SCHNEE2, 1);
         return;
     }
     station_hg();
     for (y = MAL_Y; y < MAL_Y + MAL_H; y++) memcpy(fb + y * W, mal + y * W, MAL_W);
     rechteck(MAL_W, MAL_Y, 2, MAL_H, F_LINIE);
-    text(4, 1, "Ausmalbild", F_GELB, 1);
-    text(96, 1, "Farbe wählen, dann ins Bild klicken", F_WEISS, 1);
+    text(4, 2, "Ausmalbild", F_GELB, 1);
+    text(92, 2, "Farbe wählen, dann ins Bild", F_WEISS, 1);
     for (i = 0; i < 16; i++) {
         rechteck(farbe_x(i), farbe_y(i), 34, 16, F_LINIE);
         rechteck(farbe_x(i) + 1, farbe_y(i) + 1, 32, 14, MAL_FARBEN[i]);
@@ -257,9 +257,9 @@ static void malen_zeichnen(void)
     teilchen_zeichnen();
     if (m_fertig_t) {
         char s[48];
-        r_karte(30, 80, 180, 40, F_GRUEN);
-        text_bei(120, 84, "So ein schönes Bild!", F_WEISS, 1);
-        if (m_datei[0]) { sprintf(s, "gespeichert: %s", m_datei); text_bei(120, 100, s, F_GELB, 1); }
+        r_karte(8, 80, 216, 40, F_GRUEN);
+        text_bei(116, 84, "So ein schönes Bild!", F_WEISS, 1);
+        if (m_datei[0]) { sprintf(s, "gespeichert: %s", m_datei); text_bei(116, 100, s, F_GELB, 1); }
     }
     if (kosmo_satz >= 0 && m_fertig_t) { int w = textbreite(saetze[kosmo_satz].text, 1) + 10; r_karte(W - 20 - w, 130, w, 20, F_WEISS); text_roh(W - 15 - w, 132, saetze[kosmo_satz].text, F_LINIE, 1); }
 }
@@ -271,7 +271,7 @@ static void malen_auto(Eingabe *e)
     if (m_fertig_t || ztimer % 25) return;
     if (m_bild < 0) { if (ztimer > 80) e->ok = 1; return; }
     e->maus = 1; e->mknopf = 1;
-    if (m_gefuellt < 8) {
+    if (m_gefuellt < 8 && ztimer < 1200) {          /* nach 20 s auf jeden Fall "Fertig" */
         if ((ztimer / 25) & 1) { e->mx = farbe_x(m_gefuellt * 5 % 16) + 10; e->my = farbe_y(m_gefuellt * 5 % 16) + 8; }
         else { e->mx = ziele[m_gefuellt][0]; e->my = ziele[m_gefuellt][1]; }
     } else { e->mx = 270; e->my = KNOPF_FERTIG_Y + 6; }

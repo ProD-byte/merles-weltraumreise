@@ -114,6 +114,19 @@ static int o_hopp(int h) { return (int)(o_takt() * h); }
 static int merle_zwinkern;          /* 1 = rechtes Auge zu */
 static int merle_haende;            /* 0 keine, 2 Schulterzucken, 3 Fernglas, 4 Wangen */
 /* Sternschnuppe, alle paar Sekunden an anderer Stelle */
+/* grosser Komet: heller Kopf, langer Schweif nach rechts oben, ohne Punktraster */
+static void o_komet_gross(int x, int y)
+{
+    int k, j;
+    static const unsigned char SCHWEIF[5] = {F_WEISS, F_SCHNEE2, F_SCHNEE3, F_HELM2, F_BLAU};
+    for (k = 70; k >= 0; k--) {             /* Schweif: von hinten nach vorn, nach hinten duenner und dunkler */
+        int bx = x + k * 2, by = y - k, b = 6 - k / 14, c = SCHWEIF[k / 15 > 4 ? 4 : k / 15];
+        for (j = -b; j <= b; j++) px(bx + j / 2, by + j, abs(j) == b ? SCHWEIF[(k / 15 + 1) > 4 ? 4 : k / 15 + 1] : c);
+    }
+    fkreis(x, y, 8, F_SCHNEE3); fkreis(x, y, 7, F_SCHNEE2); fkreis(x, y, 5, F_WEISS);
+    px(x - 2, y - 2, F_GELB); px(x - 1, y - 3, F_GELB);
+    for (k = 0; k < 4; k++) { int sx = x - 12 + ((o_ms / 90 + k * 7) % 24), sy = y + 10 - ((o_ms / 70 + k * 5) % 20); px(sx, sy, F_WEISS); }
+}
 static void o_sternschnuppe(int seed)
 {
     long per = 3700 + seed * 450, z = (o_ms + seed * 1111) % per;
@@ -997,7 +1010,7 @@ static void o_bild(void)
     }
     case T_SCHWEIF:     /* "mit seinem langen Schweif" */
         weltraum_hg(o_ms * 0.05f);
-        komet_zeichnen(330 - (int)(a * 420), 30 + (int)(a * 100));
+        o_komet_gross(340 - (int)(a * 300), 34 + (int)(a * 70));
         if (ztimer % 2 == 0) teilchen(330 - a * 420 + 10, 30 + a * 100, 1.0f + zuff(), (zuff() - 0.5f), zuf(2) ? P_EIS + 7 : P_GOLD + 6, 60, 3);
         teilchen_zeichnen(); o_tz = 1;
         rakete_zeichnen(100, 120 + (int)(sinf(t * 2.0f) * 6), 1, 1, 1);
@@ -1051,7 +1064,7 @@ static void o_bild(void)
     case T_KOSMO_LACHT:     /* "Kosmo lacht und sagt" */
         o_innen();
         kosmo_zeichnen(160, 182 - (int)(fabsf(sinf(t * 7.0f)) * 8), 3, 2 + ((tick_nr / 6) & 1), 1, 0);
-        for (i = 0; i < 3; i++) text_roh(210 + i * 26, 50 - (int)(fmodf(t * 20 + i * 15, 40)), "ha", F_GELB, 1);
+        for (i = 0; i < 3; i++) text_roh(210 + i * 26, 56 - (int)(fmodf(t * 20 + i * 15, 28)), "ha", F_GELB, 1);
         break;
     case T_BALD_DA: {   /* "Wir sind bald da!": Kosmo zeigt aus dem Fenster, der Mond wird groesser */
         rechteck(0, 0, W, H, F_DUNKEL);
@@ -1293,7 +1306,7 @@ static void o_bild(void)
         rechteck(0, 0, W, H, F_DUNKEL);
         sterne3d(160, 80, 0.01f, 1);
         globus(60, 140, 40 - (int)(a * 20), o_ms / 8000.0f, 0);
-        rakete_hinten(160 + (int)(a * 20), 120 - (int)(a * 40), 16 - (int)(a * 13), 1);
+        rakete_zeichnen(170 + (int)(a * 40), 140 - (int)(a * 90), 0, 1, a < 0.45f);   /* fliegt aufrecht davon, wird kleiner */
         break;
     case T_HERZ_STERNE: {   /* "zu den Sternen": die Sterne bilden ein Herz */
         int n = (int)(a * 24) + 1, k;
@@ -1318,12 +1331,14 @@ static void o_bild(void)
         int y0 = BALKEN_U - (int)(t * 26);
         weltraum_hg(o_ms * 0.004f);
         sterne3d(160, 94, 0.003f, 0);
+        {
+        int y = y0;
         for (i = 0; ABSPANN[i]; i++) {
-            int y = y0 + i * 18;
-            if (y > BALKEN - 30 && y < BALKEN_U + 30) {
+            y += i >= 5 && i <= 9 ? 34 : 18;          /* bei den Darstellern mehr Platz, damit sich die Figuren nicht ueberlappen */
+            if (y > BALKEN - 50 && y < BALKEN_U + 50) {
                 text_mitte(y, ABSPANN[i], i == 0 ? F_GELB : i == 2 || i == 10 || i == 13 ? F_SCHNEE2 : F_WEISS, 1);
                 switch (i) {
-                case 4: merle_kopf(290, y + 1, 1); break;
+                case 4: merle_astronaut(270, y + 24, 4, 1); break;
                 case 5: kosmo_zeichnen(30, y + 16, 1, 0, 0, 1); break;
                 case 6: fkreis(290, y + 7, 7, F_LINIE); fkreis(290, y + 7, 6, F_ANZUG); fellipse(290, y + 7, 4, 3, F_GOLD); px(288, y + 5, F_WEISS); vlinie(290, y - 4, y, F_GRAU); px(290, y - 5, F_ROT); break;
                 case 7: luno_zeichnen(30, y + 16, 1, 0, 0, 1); break;
@@ -1333,7 +1348,8 @@ static void o_bild(void)
                 }
             }
         }
-        if (y0 + i * 18 < 70) text_mitte(80, "Ende", F_GELB, 3);
+        if (y < 70) text_mitte(80, "Ende", F_GELB, 3);
+        }
         break;
     }
     }
