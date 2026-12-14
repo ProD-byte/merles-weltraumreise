@@ -294,9 +294,19 @@ static void geschichte_zeichnen(void)
         }
         break;
     case SZ_PARTY:
-        saturn_zeichnen(174, 104, 14, 1.0f, -1, 2);
+        saturn_zeichnen(206, 82, 16, 1.0f, -1, 2);       /* frei am Himmel unter der Sprechblase, er feiert mit */
         rakete_zeichnen(40, 136, 0, 0, 1);
-        for (i = 0; i < 5; i++) { int x = 30 + i * 70; linie(x, 20, x + 70, 26, F_SCHNEE3); fellipse(x + 35, 25, 3, 4, i & 1 ? F_GELB : F_PINK); }
+        {   /* Wimpelgirlande: durchhaengende Schnur mit bunten Dreiecken */
+            static const int wf[5] = {F_ROT, F_GELB, F_HELLGRUEN, F_BLAU, F_PINK};
+            int x, k = 0;
+            /* von der Raketenspitze quer ueber die Berge bis zum rechten Rand */
+            for (x = 46; x < W; x++) { int b = x - 46, y = 104 + b * (274 - b) / 1600; px(x, y, F_SCHNEE3); }
+            for (x = 58; x < W; x += 16) {
+                int b = x - 46, y = 105 + b * (274 - b) / 1600, c = wf[k++ % 5], j;
+                for (j = 0; j < 9; j++) rechteck(x - 5 + j / 2, y + j, 11 - (j / 2) * 2, 1, j == 8 ? F_LINIE : c);
+                px(x - 5, y, F_LINIE); px(x + 5, y, F_LINIE);
+            }
+        }
         break;
     case SZ_SCHLUSS:
         erde_zeichnen(60, 150, 40);

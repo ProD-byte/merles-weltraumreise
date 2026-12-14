@@ -140,10 +140,11 @@ static void puzzle_neu(void)
     for (i = 0; i < pz_n; i++) pz_ordnung[i] = i;
     for (i = pz_n - 1; i > 0; i--) { int j = zuf(i + 1), t = pz_ordnung[i]; pz_ordnung[i] = pz_ordnung[j]; pz_ordnung[j] = t; }
     for (i = 0; i < pz_n; i++) {   /* lose Teile rechts verteilen */
-        int k = pz_ordnung[i], sp = pz_n > 6 ? 3 : 2;
-        pz_x[k] = 168 + (i % sp) * (pz_n > 6 ? 46 : 60) + zuf(6);
-        pz_y[k] = 26 + (i / sp) * (pz_th + 6) + zuf(6);
-        if (pz_n > 6) { pz_x[k] = 164 + (i % 3) * 38 + zuf(4) - (pz_tw - 38) * (i % 3) / 3; pz_y[k] = 24 + (i / 3) * 46; }
+        /* unter dem Titel (bis y 38) und ueber dem Hinweis (ab y 184) */
+        int k = pz_ordnung[i];
+        if (pz_n <= 4) { pz_x[k] = 168 + (i % 2) * (pz_tw + 6) + zuf(2); pz_y[k] = 44 + (i / 2) * (pz_th + 8) + zuf(4); }
+        else if (pz_n <= 6) { pz_x[k] = 166 + (i % 3) * 50; pz_y[k] = 48 + (i / 3) * (pz_th + 14) + zuf(4); }
+        else { pz_x[k] = 166 + (i % 3) * 50; pz_y[k] = 42 + (i / 3) * (pz_th + 12) + zuf(3); }
         pz_drin[k] = 0;
     }
     pz_halt = -1; pz_cur = pz_ordnung[0]; pz_slot = 0; pz_taste_halt = 0;
@@ -522,6 +523,9 @@ static void station_zeichnen(void)
         for (i = 0; i < 148; i++) memset(fb + (35 + i) * W + 57, P_HIMMEL + 1 + i / 40, 198);
         for (i = 1; i < sb_naechst; i++) dlinie(sb_x(i - 1), sb_y(i - 1), sb_x(i), sb_y(i), F_GELB);
         if (sb_fertig_t) dlinie(sb_x(sb_n - 1), sb_y(sb_n - 1), sb_x(0), sb_y(0), F_GELB);
+        int mx = 0, my = 0;
+        for (i = 0; i < sb_n; i++) { mx += sb_x(i); my += sb_y(i); }
+        mx /= sb_n; my /= sb_n;
         for (i = 0; i < sb_n; i++) {
             char t[4];
             int x = sb_x(i), y = sb_y(i), da = i < sb_naechst, an = i == sb_cur;
@@ -530,7 +534,15 @@ static void station_zeichnen(void)
             if (an && !sb_fertig_t) kreislinie(x, y, 6, (tick_nr / 8) & 1 ? F_ORANGE : F_GELB);
             if (sb_hinweis && i == sb_naechst && (sb_hinweis / 6) & 1) kreislinie(x, y, 8, F_HELLGRUEN);
             sprintf(t, "%d", i + 1);
-            text_roh(x + 4, y - 14, t, da ? F_GELB : F_HELM, 1);
+            {   /* Zahl nach aussen schieben (weg von der Mitte), damit sie keine Linie kreuzt */
+                float dx = (float)(x - mx), dy = (float)(y - my), l = sqrtf(dx * dx + dy * dy) + 0.01f;
+                int tw = textbreite(t, 1), lx = x + (int)(dx / l * 11) - tw / 2, ly = y + (int)(dy / l * 11) - 8;
+                if (lx < 58) lx = 58;
+                if (lx + tw > 254) lx = 254 - tw;
+                if (ly < 30) ly = 30;
+                if (ly > 168) ly = 168;
+                text(lx, ly, t, da ? F_GELB : F_HELM, 1);
+            }
         }
         if (sb_fertig_t) { if (sb_fertig_t % 20 == 1) glitzer(sb_x(zuf(sb_n)), sb_y(zuf(sb_n)), 6); }
         else { sprintf(s, "Klick auf die %d!", sb_naechst + 1); r_hinweis(186, s, F_GELB, 1); }

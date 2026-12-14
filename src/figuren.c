@@ -282,8 +282,12 @@ static void knopf_zeichnen(int cx, int gy, int mund, int redet, int jubel)
         int rx = cx + 19 + (int)(cosf(ar) * 30), ry = ty + 4 + (int)(sinf(ar) * 30);
         int k;
         if (jubel) { lx = cx - 30; ly = ty - 26; rx = cx + 30; ry = ty - 26; }
-        for (k = -4; k <= 4; k++) { linie(cx - 19 + k / 2, ty + 4 + k, lx + k / 2, ly + k / 3, k == -4 || k == 4 ? F_LINIE : k < 0 ? F_WEISS : F_SCHNEE3); }
-        for (k = -4; k <= 4; k++) { linie(cx + 19 + k / 2, ty + 4 + k, rx + k / 2, ry + k / 3, k == -4 || k == 4 ? F_LINIE : k < 0 ? F_WEISS : F_SCHNEE3); }
+        /* dicke runde Anzugaermel: erst Umriss, dann Fuellung, dann Schattenseite und Manschette */
+        for (k = 0; k <= 16; k++) { fkreis(cx - 19 + (lx - cx + 19) * k / 16, ty + 5 + (ly - ty - 5) * k / 16, 6, F_LINIE); fkreis(cx + 19 + (rx - cx - 19) * k / 16, ty + 5 + (ry - ty - 5) * k / 16, 6, F_LINIE); }
+        for (k = 0; k <= 16; k++) { fkreis(cx - 19 + (lx - cx + 19) * k / 16, ty + 5 + (ly - ty - 5) * k / 16, 5, F_WEISS); fkreis(cx + 19 + (rx - cx - 19) * k / 16, ty + 5 + (ry - ty - 5) * k / 16, 5, F_WEISS); }
+        for (k = 0; k <= 16; k++) { px(cx - 19 + (lx - cx + 19) * k / 16, ty + 9 + (ly - ty - 5) * k / 16, F_SCHNEE3); px(cx + 19 + (rx - cx - 19) * k / 16, ty + 9 + (ry - ty - 5) * k / 16, F_SCHNEE3); }
+        fkreis(cx - 19 + (lx - cx + 19) * 13 / 16, ty + 5 + (ly - ty - 5) * 13 / 16, 5, F_GRAU);
+        fkreis(cx + 19 + (rx - cx - 19) * 13 / 16, ty + 5 + (ry - ty - 5) * 13 / 16, 5, F_GRAU);
         fkreis(lx, ly, 5, F_LINIE); fkreis(lx, ly, 4, F_GRAU2); kugel_licht(lx, ly, 4, 0);
         fkreis(rx, ry, 5, F_LINIE); fkreis(rx, ry, 4, F_GRAU2); kugel_licht(rx, ry, 4, 0);
     }
@@ -295,8 +299,7 @@ static void knopf_zeichnen(int cx, int gy, int mund, int redet, int jubel)
     kugel_licht(cx, hy, 21, 0);
     oval(cx + 1, hy + 2, 16, 14, F_LINIE, F_HELM2);
     /* Gesicht hinter dem Visier */
-    fellipse(cx + 1, hy + 4, 11, 12, F_HAUT);
-    ellipse_licht(cx + 1, hy + 4, 11, 12);
+    fellipse(cx + 1, hy + 4, 11, 12, F_HAUT);       /* glatt, ohne Punkteraster */
     fellipse(cx + 1, hy - 7, 11, 4, F_HAAR2); rechteck(cx - 9, hy - 7, 4, 6, F_HAAR2); rechteck(cx + 8, hy - 7, 3, 5, F_HAAR2);
     {
         int ey = hy + 1;
@@ -316,9 +319,9 @@ static void knopf_zeichnen(int cx, int gy, int mund, int redet, int jubel)
     for (i = -14; i <= 14; i++) { int yy = hy - 11 - (14 * 14 - i * i) / 40; rechteck(cx + 1 + i, yy, 1, 3, i < -6 ? P_GOLD + 7 : i < 4 ? P_GOLD + 5 : P_GOLD + 3); }
     /* Lampe und Antenne */
     rechteck(cx - 24, hy - 2, 5, 6, F_GRAU2); px(cx - 24, hy, F_GELB);
-    vlinie(cx + 18, hy - 24, hy - 14, F_GRAU2);
-    fkreis(cx + 18, hy - 25, 2, (tick_nr / 20) & 1 ? F_ROT : F_ORANGE);
-    if ((tick_nr / 20) & 1) leuchten(cx + 18, hy - 25, 7, L_WARM, 1);
+    rechteck(cx + 14, hy - 15, 7, 3, F_LINIE); rechteck(cx + 15, hy - 14, 5, 1, F_GRAU2);   /* Fuss auf dem Helm */
+    rechteck(cx + 17, hy - 25, 2, 10, F_LINIE); vlinie(cx + 17, hy - 24, hy - 16, F_GRAU2);
+    fkreis(cx + 18, hy - 26, 3, F_LINIE); fkreis(cx + 18, hy - 26, 2, (tick_nr / 20) & 1 ? F_ROT : F_ORANGE);
 }
 
 /* ---------- Kosmo, der kleine Raumfahrer ---------- */
@@ -455,7 +458,8 @@ static void saturn_zeichnen(int cx, int cy, int r, float ringe, int mund, int la
     if (r >= 14) leuchten(cx, cy, r + r / 4, L_WARM, 1);
     /* Gesicht */
     if (r >= 14) {
-        int e = r / 3, ey = cy - r / 5, blink = (tick_nr % 220) < 8, k = r / 14;
+        int fy = cy - (ringe > 0.3f ? r / 6 : 0);   /* mit Ringen sitzt das Gesicht hoeher, damit der Mund nicht hinter dem Ring verschwindet */
+        int e = r / 3, ey = fy - r / 5, blink = (tick_nr % 220) < 8, k = r / 14;
         if (k < 1) k = 1;
         if (blink) { rechteck(cx - e - 2 * k, ey, 4 * k, k, F_LINIE); rechteck(cx + e - 2 * k, ey, 4 * k, k, F_LINIE); }
         else {
@@ -470,9 +474,9 @@ static void saturn_zeichnen(int cx, int cy, int r, float ringe, int mund, int la
             if ((tick_nr / 40) % 3 == 0) { int ty = ey + 4 * k + (int)(tick_nr % 40) / 4; fellipse(cx - e - 2 * k, ty, k, k + 1, F_HELM); px(cx - e - 2 * k, ty - k, F_WEISS); }
         }
         fkreis(cx - e - 3 * k, ey + 4 * k, k + 1, F_WANGE); fkreis(cx + e + 3 * k, ey + 4 * k, k + 1, F_WANGE);
-        if (mund >= 0 && mund != 0) mund_zeichnen(cx, cy + r / 3, mund, r >= 30);
-        else if (laune == 0) traurig_mund(cx, cy + r / 3 + 2, r / 5);
-        else mund_zeichnen(cx, cy + r / 3, 0, r >= 30);
+        if (mund >= 0 && mund != 0) mund_zeichnen(cx, fy + r / 3, mund, r >= 30);
+        else if (laune == 0) traurig_mund(cx, fy + r / 3 + 2, r / 5);
+        else mund_zeichnen(cx, fy + r / 3, 0, r >= 30);
     }
     saturn_ring(cx, cy, r, ringe, 1);
 }

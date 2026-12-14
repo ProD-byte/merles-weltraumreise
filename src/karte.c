@@ -3,7 +3,7 @@
    ins Weltall, am Saturn vorbei zum Mond. Das Fahrzeug wandert zum naechsten Ziel. */
 
 static const short KARTE_P[ETAPPEN + 1][2] = {
-    {34, 172}, {78, 132}, {120, 112}, {150, 70}, {214, 40}, {262, 86}, {262, 128}, {292, 156},
+    {34, 172}, {78, 132}, {120, 112}, {150, 70}, {188, 62}, {262, 86}, {262, 128}, {292, 156},
 };
 static int k_nach;
 static float k_t;
@@ -57,9 +57,15 @@ static void male_karte(int wx0)
             px(x, y, c);
         }
     /* Raketenberg */
-    for (x = 86; x < 160; x++) {
-        int top = 118 + abs(x - 124) * 3 / 4 + (rausch(x * 6, 3, 3) - 128) / 30;
-        for (y = top; y < 190; y++) px(x, y, rampe(P_SZ, 8, 150 - (x - 124) * 3 + (fbm(x * 3, y * 3, 3, 2) - 128) / 2 - (y - top) / 2, x, y));
+    for (x = 50; x < 200; x++) {     /* Berg mit flachen Haengen, der in die Erdkruemmung uebergeht */
+        int ax = abs(x - 124), top = 120 + ax * ax / 90 + (rausch(x * 6, 3, 3) - 128) / 30;
+        int dx = x - 160, boden = 560 - (int)sqrtf((float)(392 * 392 - dx * dx)) + 2;
+        for (y = top; y < boden; y++) {
+            int c = rampe(P_SZ, 8, 150 - (x - 124) * 2 + (fbm(x * 3, y * 3, 3, 2) - 128) / 2 - (y - top) / 2, x, y);
+            if (y < 128 + (rausch(x * 9, 2, 2) - 128) / 40 && ax < 14) c = F_SCHNEE2;   /* Schneekappe */
+            if (y == top) c = F_LINIE;
+            px(x, y, c);
+        }
     }
     haus(10, 184, 12, 8, F_ROT, 0); haus(28, 186, 16, 10, F_ROT, 1); haus(50, 185, 10, 7, F_HOLZ, 0);
     baum(66, 186, 14); baum(4, 186, 12);
@@ -75,12 +81,11 @@ static void karte_zeichnen(void)
     ebene_bauen(3, 900, male_karte);
     ebene_zeichnen(3, 0, 0);
     sternenhimmel(t * 0.05f, 0, 90, 64);
-    leuchten(160, 178, 60, L_KALT, 1);
     wolke_zeichnen(78, 136, 50, 0);
     startturm(124, 120);
     saturn_zeichnen(214, 40, 14, 0.0f, -1, 0);
     mond_klein(272, 140, 26);
-    fellipse(292, 120, 6, 4, P_MOND + 6);
+    fellipse(282, 128, 5, 3, P_MOND + 6);           /* Krater ganz auf dem Mond */
     sonne_zeichnen(300, 20, 6);
     /* Route: geschafft durchgezogen, kommend gestrichelt */
     karte_route(0, ETAPPEN, F_WEISS, 1);

@@ -1013,9 +1013,12 @@ static void sternwarte_hg(void)
     ebene_bauen(3, 700, male_sternwarte);
     ebene_zeichnen(3, 0, 0);
     /* Fernrohr (Messing, schattiert) */
-    for (x = 0; x < 56; x++) rechteck(146 + x, 124 - x * 7 / 10, 9, 8, x < 4 ? F_LINIE : x > 50 ? F_GRAU : P_GOLD + 5);
-    for (x = 0; x < 56; x += 14) rechteck(146 + x, 124 - x * 7 / 10, 2, 8, P_GOLD + 2);
-    zylinder_licht(146, 84, 62, 48, 0);
+    for (x = 0; x < 56; x++) {      /* Rohr: Umriss, Messing mit heller Oberkante und dunkler Unterseite */
+        int y0 = 124 - x * 7 / 10;
+        rechteck(146 + x, y0 - 1, 1, 10, F_LINIE);
+        if (x >= 2 && x <= 53) { rechteck(146 + x, y0 + 1, 1, 6, x > 50 ? F_GRAU : P_GOLD + 5); px(146 + x, y0 + 1, x > 50 ? F_GRAU2 : P_GOLD + 7); rechteck(146 + x, y0 + 6, 1, 2, x > 50 ? F_GRAU2 : P_GOLD + 2); }
+    }
+    for (x = 14; x < 50; x += 14) rechteck(146 + x, 124 - x * 7 / 10, 2, 8, P_GOLD + 2);
     rechteck(158, 122, 6, 32, F_GRAU2); rechteck(158, 122, 2, 32, F_GRAU);
     rechteck(146, 152, 30, 3, F_GRAU2);
     /* Bildschirm (Funk) */
@@ -1067,15 +1070,30 @@ static void hoehle_hg(int ringe_da)
     if (ringe_da) {     /* die geklauten Ringe glitzern an der Wand */
         for (i = 0; i < 3; i++) {
             int cx = 90 + i * 70, cy = 100 + (i & 1) * 12, k;
-            leuchten(cx, cy, 30, L_HELL, 1);
             for (k = 0; k < 4; k++) kreislinie(cx, cy, 22 - k, k == 1 ? P_EIS + 7 : k == 3 ? P_SATURN + 10 : P_EIS + 4);
             kreislinie(cx, cy, 23, F_LINIE);
             if ((tick_nr / 8 + i * 3) % 12 == 0) glitzer(cx + 20, cy - 4, 3);
         }
     }
     /* Lunos Moehren-Vorrat und Bettchen */
-    for (i = 0; i < 3; i++) moehre_zeichnen(40 + i * 6, 166 - i * 3);
-    fellipse(282, 166, 22, 6, F_LILA); fellipse(282, 163, 20, 4, F_PINK);
-    ellipse_licht(282, 164, 22, 7);
-    leuchten(160, 120, 70, L_WARM, 1);
+    {   /* Moehrenkorb auf dem Boden */
+        int kx = 232, ky = 176;
+        schatten_weich(kx, ky + 1, 18, 3);
+        moehre_zeichnen(kx - 4, ky - 14); moehre_zeichnen(kx + 6, ky - 17); moehre_zeichnen(kx - 2, ky - 19);
+        rechteck(kx - 15, ky - 13, 30, 13, F_LINIE);
+        rechteck(kx - 14, ky - 12, 28, 11, F_HOLZ2);
+        for (i = 0; i < 3; i++) rechteck(kx - 14, ky - 10 + i * 4, 28, 1, F_HOLZ);
+        for (i = 0; i < 5; i++) rechteck(kx - 12 + i * 6, ky - 12, 1, 11, F_HOLZ);
+        rechteck(kx - 16, ky - 14, 32, 2, F_HOLZ);
+    }
+    {   /* Lunos Bettchen: Holzrahmen, Kissen, Decke */
+        int bx = 286, by = 176;
+        schatten_weich(bx, by + 1, 24, 3);
+        rechteck(bx - 24, by - 18, 4, 18, F_LINIE); rechteck(bx - 23, by - 17, 2, 16, F_HOLZ2);   /* Kopfteil */
+        rechteck(bx + 20, by - 11, 4, 11, F_LINIE); rechteck(bx + 21, by - 10, 2, 9, F_HOLZ2);    /* Fussteil */
+        rechteck(bx - 21, by - 7, 42, 5, F_LINIE); rechteck(bx - 20, by - 6, 40, 3, F_HOLZ2);     /* Rahmen */
+        fellipse(bx - 13, by - 10, 6, 3, F_LINIE); fellipse(bx - 13, by - 10, 5, 2, F_WEISS);    /* Kissen */
+        rechteck(bx - 6, by - 12, 26, 6, F_LINIE); rechteck(bx - 5, by - 11, 24, 4, F_PINK);       /* Decke */
+        for (i = 0; i < 4; i++) px(bx - 2 + i * 6, by - 10, F_WEISS);                             /* Puenktchen */
+    }
 }

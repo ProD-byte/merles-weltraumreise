@@ -185,8 +185,14 @@ static void leuchten(int cx, int cy, int r, int art, int staerke)
             if (d > r2 || (unsigned)xx >= W) continue;
             s = (int)(16 - d * 16 / r2);        /* 16 innen .. 0 aussen */
             s = s * staerke;
-            if (s >= 7) z[xx] = t[z[xx]];          /* klare Lichtringe statt Pünktchenraster */
-            if (s >= 22) z[xx] = t[z[xx]];
+            /* innen klar, nur ein schmaler Rand laeuft weich aus (kein grosses Punkteraster) */
+            if (r < 20) {       /* kleine Lichter (Flammen, Lampen): weich gerastert, sonst wirken sie wie Scheiben */
+                if (s + (int)BAYER(xx, yy) >= 16) z[xx] = t[z[xx]];
+                if (s - 12 + (int)BAYER(xx, yy) >= 16) z[xx] = t[z[xx]];
+                continue;
+            }
+            if (s >= 9 || (s >= 5 && (int)BAYER(xx, yy) < (s - 4) * 3)) z[xx] = t[z[xx]];
+            if (s >= 24 || (s >= 20 && (int)BAYER(xx, yy) < (s - 19) * 3)) z[xx] = t[z[xx]];
         }
     }
 }
