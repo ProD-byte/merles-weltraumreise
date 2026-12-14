@@ -31,6 +31,27 @@ static void sternbogen(float x, float y, int n, int senkrecht)
         else obj(O_STERN, x + i * 16, y - sinf(i * 0.8f) * 12);
     }
 }
+/* Ballon: Steuerung und Trefferzonen (auch vom Ausweich-Test benutzt) */
+#define BAL_HOCH 0.09f          /* Flamme: so stark steigt er */
+#define BAL_FALL 0.045f         /* ohne Flamme sinkt er */
+#define BAL_VMAX_HOCH 1.5f
+#define BAL_VMAX_RUNTER 1.3f
+#define BAL_Y_OBEN 42
+#define BAL_Y_UNTEN 128
+#define VOGEL_WIPP 5.0f         /* so weit schaukeln Voegel auf und ab */
+static float bal_trefferradius(int typ) { return typ == O_GEWITTER ? 24.0f : typ == O_DRACHE ? 20.0f : 18.0f; }
+static int bal_korb_trifft(int typ, float dx, float oy, float y, float rand)
+{
+    return typ != O_GEWITTER && fabsf(dx) < 10 + rand && oy > y + 32 - rand && oy < y + 48 + rand;
+}
+/* Hoehe fuer ein Ballon-Hindernis: oben oder unten, damit immer eine breite Luecke bleibt;
+   nur auf "Schwer" manchmal auch in der Mitte */
+static float bal_hindernis_y(void)
+{
+    int z = zuf(stufe == 2 ? 5 : 4);
+    if (z == 4) return 78 + zuf(16);
+    return z & 1 ? 34 + zuf(20) : 118 + zuf(20);
+}
 static int ist_hindernis(int t) { return t == O_VOGEL || t == O_DRACHE || t == O_GEWITTER || t == O_FLUGZEUG || t == O_SATELLIT || t == O_ASTEROID || t == O_KOMET; }
 
 /* ---------- Strecken bauen ---------- */
@@ -38,28 +59,29 @@ static void etappe_bauen(int n)
 {
     float x;
     int i, abst = stufe == 0 ? 150 : stufe == 1 ? 120 : 95;
+    int babst = stufe == 0 ? 210 : stufe == 1 ? 170 : 135;   /* Ballon: mehr Platz zum Ausweichen, er ist gross und traege */
     no = 0;
     zz = 777 + n * 131 + stufe * 17;
     switch (n) {
     case E_BALLON:
         laenge = 4300;
-        for (x = 400; x < laenge - 200; x += abst + zuf(60)) {
+        for (x = 400; x < laenge - 200; x += babst + zuf(50)) {
             int z = zuf(10);
-            if (z < 5) { int k = obj(O_VOGEL, x, 30 + zuf(100)); if (k >= 0) ob[k].vx = -0.3f - zuff() * 0.4f; }
-            else if (z < 7) obj(O_DRACHE, x, 50 + zuf(60));
+            if (z < 5) { int k = obj(O_VOGEL, x, bal_hindernis_y()); if (k >= 0) ob[k].vx = -0.15f - zuff() * 0.1f; }
+            else if (z < 7) obj(O_DRACHE, x, bal_hindernis_y());
             else if (z < 9) sternbogen(x, 40 + zuf(80), 4, 0);
             else obj(O_HERZ, x, 40 + zuf(90));
-            if (zuf(2)) obj(O_STERN, x + abst / 2, 30 + zuf(110));
+            if (zuf(2)) obj(O_STERN, x + babst / 2, 40 + zuf(100));
         }
         break;
     case E_WOLKEN:
         laenge = 4600;
-        for (x = 400; x < laenge - 200; x += abst + 20 + zuf(60)) {
+        for (x = 400; x < laenge - 200; x += babst + 20 + zuf(50)) {
             int z = zuf(10);
-            if (z < 5) obj(O_GEWITTER, x, 36 + zuf(100));
-            else if (z < 7) { int k = obj(O_VOGEL, x, 30 + zuf(100)); if (k >= 0) ob[k].vx = -0.5f; }
+            if (z < 4) obj(O_GEWITTER, x, bal_hindernis_y());
+            else if (z < 6) { int k = obj(O_VOGEL, x, bal_hindernis_y()); if (k >= 0) ob[k].vx = -0.15f; }
             else sternbogen(x, 40 + zuf(90), 5, 0);
-            if (zuf(3) == 0) obj(O_STERN, x + abst / 2, 30 + zuf(110));
+            if (zuf(3) == 0) obj(O_STERN, x + babst / 2, 40 + zuf(100));
         }
         obj(O_REGENBOGEN, 1500, 100);
         obj(O_REGENBOGEN, 3500, 90);
@@ -200,16 +222,16 @@ static void ruf_regie(void)
 static void ballon_bewegen(const Eingabe *e)
 {
     if (e->hoch || e->ok) {
-        svy -= 0.07f;
+        svy -= BAL_HOCH;
         if (flamm_t <= 0) { ton(T_FLAMME); flamm_t = 26; }
-    } else svy += 0.035f;
+    } else svy += BAL_FALL;
     if (flamm_t > 0) flamm_t--;
-    if (svy < -1.3f) svy = -1.3f;
-    if (svy > 1.0f) svy = 1.0f;
-    if (e->runter) svy += 0.03f;
+    if (svy < -BAL_VMAX_HOCH) svy = -BAL_VMAX_HOCH;
+    if (svy > BAL_VMAX_RUNTER) svy = BAL_VMAX_RUNTER;
+    if (e->runter) svy += 0.04f;
     sy += svy;
-    if (sy < 42) { sy = 42; svy = 0; }      /* Ballon bleibt ganz unter der Anzeige */
-    if (sy > 124) { sy = 124; svy = 0; }
+    if (sy < BAL_Y_OBEN) { sy = BAL_Y_OBEN; svy = 0; }      /* Ballon bleibt ganz unter der Anzeige */
+    if (sy > BAL_Y_UNTEN) { sy = BAL_Y_UNTEN; svy = 0; }
     if (e->links) sx -= 1.2f;
     if (e->rechts) sx += 1.2f;
     if (sx < 30) sx = 30;
@@ -327,15 +349,15 @@ static int etappe_tick(const Eingabe *e)
             if (o->weg) continue;
             o->x += o->vx;
             ox = o->x - kam; oy = o->y;
-            if (o->typ == O_VOGEL) oy += sinf((e_t + o->t) * 0.05f) * 10;
+            if (o->typ == O_VOGEL) oy += sinf((e_t + o->t) * 0.05f) * VOGEL_WIPP;
             if (o->typ == O_DRACHE) oy += sinf((e_t + o->t) * 0.03f) * 8;
             if (ox < -80 || ox > W + 40) continue;
             dx = ox - sx; dy = oy - sy;
             if (o->typ == O_PFOTEN && !spur_gesagt && ox < 240) { spur_gesagt = 1; kosmo_sagt(SZ_SPUR_PFOTEN); }
             if (o->typ == O_MOEHRE && !spur_gesagt && ox < 290) { spur_gesagt = 1; kosmo_sagt(SZ_SPUR_MOEHRE); }   /* sagen, solange man sie noch sieht */
             if (ist_hindernis(o->typ)) {
-                float r = o->typ == O_GEWITTER ? 30 : o->typ == O_DRACHE ? 26 : 24;
-                if (dx * dx + dy * dy < r * r || (o->typ != O_GEWITTER && fabsf(dx) < 12 && oy > sy + 30 && oy < sy + 52)) autsch_merle();
+                float r = bal_trefferradius(o->typ);
+                if (dx * dx + dy * dy < r * r || bal_korb_trifft(o->typ, dx, oy, sy, 0)) autsch_merle();
             } else if (o->typ == O_REGENBOGEN) {
                 if (fabsf(dx) < 6 && dy < 40 && dy > -60) einsammeln(o, (int)sx, (int)sy);
             } else if (o->typ != O_PFOTEN && o->typ != O_WOLKE) {
@@ -513,7 +535,7 @@ static void obj_zeichnen_seite(void)
             break;
         }
         case O_HERZ: bild(&D_HERZ, x - 4, y - 4 + (int)(sinf((tick_nr + o->t) * 0.08f) * 2)); break;
-        case O_VOGEL: vogel_zeichnen(x, y + (int)(sinf((e_t + o->t) * 0.05f) * 10), 1); break;
+        case O_VOGEL: vogel_zeichnen(x, y + (int)(sinf((e_t + o->t) * 0.05f) * VOGEL_WIPP), 1); break;
         case O_DRACHE: drache_zeichnen(x, y + (int)(sinf((e_t + o->t) * 0.03f) * 8), 200); break;
         case O_GEWITTER:
             wolke_var(x, y, 64, 1, o->t);
@@ -810,4 +832,61 @@ static void etappe_auto(Eingabe *e)
         }
         break;
     }
+}
+
+/* ---------- Test (nur pcshot): gibt es in den Ballon-Etappen einen Weg ganz ohne Treffer? ----------
+   Merle bleibt links (sx = 80), steuert nur hoch/runter. Alle erreichbaren Zustaende (Hoehe, Tempo) werden
+   Takt fuer Takt mitgefuehrt; ein Zustand stirbt, wenn er ein Hindernis beruehrt (plus Sicherheitsrand). */
+#define AW_N 20000
+void spiel_ausweichtest(int rand_px)
+{
+    static float zy[2][AW_N], zv[2][AW_N];
+    static unsigned char belegt[200][100];
+    int n, st;
+    for (st = 0; st < 3; st++)
+        for (n = E_BALLON; n <= E_WOLKEN; n++) {
+            int a = 0, cnt = 1, tick = 0, i, k, rp = rand_px >= 0 ? rand_px : 12 - st * 4;   /* -1: Rand je Stufe 12/8/4 */
+            stufe = st; etappe_start(n);
+            zy[0][0] = sy; zv[0][0] = 0;
+            while (kam < laenge && cnt > 0) {
+                int nc = 0;
+                tick++; kam += tempo;
+                memset(belegt, 0, sizeof belegt);
+                for (i = 0; i < no; i++) ob[i].x += ob[i].vx;
+                for (k = 0; k < cnt; k++) {
+                    int in;
+                    for (in = 0; in < 3; in++) {          /* 0 nichts, 1 Flamme, 2 runter */
+                        float v = zv[a][k], y;
+                        int hit = 0, qy, qv;
+                        if (in == 1) v -= BAL_HOCH; else v += BAL_FALL;
+                        if (v < -BAL_VMAX_HOCH) v = -BAL_VMAX_HOCH;
+                        if (v > BAL_VMAX_RUNTER) v = BAL_VMAX_RUNTER;
+                        if (in == 2) v += 0.04f;
+                        y = zy[a][k] + v;
+                        if (y < BAL_Y_OBEN) { y = BAL_Y_OBEN; v = 0; }
+                        if (y > BAL_Y_UNTEN) { y = BAL_Y_UNTEN; v = 0; }
+                        for (i = 0; i < no && !hit; i++) {
+                            Obj *o = &ob[i];
+                            float ox = o->x - kam, oy = o->y, dx, dy, r;
+                            if (!ist_hindernis(o->typ) || ox < -80 || ox > W + 40) continue;
+                            if (o->typ == O_VOGEL) oy += sinf((tick + o->t) * 0.05f) * VOGEL_WIPP;
+                            if (o->typ == O_DRACHE) oy += sinf((tick + o->t) * 0.03f) * 8;
+                            dx = ox - 80; dy = oy - y;
+                            r = bal_trefferradius(o->typ) + rp;
+                            if (dx * dx + dy * dy < r * r || bal_korb_trifft(o->typ, dx, oy, y, rp)) hit = 1;
+                        }
+                        if (hit) continue;
+                        qy = (int)((y - 40) * 2); qv = (int)((v + BAL_VMAX_HOCH) * 30);
+                        if (qy < 0 || qy >= 200 || qv < 0 || qv >= 100 || belegt[qy][qv] || nc >= AW_N) continue;
+                        belegt[qy][qv] = 1; zy[!a][nc] = y; zv[!a][nc] = v; nc++;
+                    }
+                }
+                a = !a; cnt = nc;
+                if (!cnt) for (i = 0; i < no; i++) {      /* wer hat den Weg versperrt? */
+                    float ox = ob[i].x - kam;
+                    if (ist_hindernis(ob[i].typ) && ox > -40 && ox < 200) printf("   Typ %d bei x %.0f y %.0f\n", ob[i].typ, ox, ob[i].y);
+                }
+            }
+            printf("Stufe %d Etappe %d Rand %d: %s (Takt %d von %d, Rest %d Zustaende)\n", st, n, rp, cnt ? "schaffbar" : "UNMOEGLICH", tick, (int)(laenge / tempo), cnt);
+        }
 }
