@@ -735,7 +735,7 @@ static void etappe_zeichnen(void)
             "\x18\x19\x1b\x1a fliegen: Ringstücke einsammeln!", "", "\x1b\x1a laufen   \x18 = Mondsprung"};
         text_mitte(186, hilfe[etappe], F_WEISS, 1);
     }
-    if (etappe == E_LANDUNG && e_t < 300) text_mitte(186, "\x18 = bremsen  \x1b\x1a = lenken  Ganz sanft!", F_WEISS, 1);
+    if (etappe == E_LANDUNG && e_t < 300 && !landung_ok) text_mitte(186, "\x18 = bremsen  \x1b\x1a = lenken  Ganz sanft!", F_WEISS, 1);
     if (etappe == E_RAKETE && e_t < 250 && countdown == 0) text_mitte(186, "\x1b\x1a\x18\x19 = ausweichen", F_WEISS, 1);
     (void)e_hilfe;
 }
